@@ -420,6 +420,10 @@ class LAServiceDesc {
       optional: true,
       sample: 'https://dashboard.ala.org.au',
       alaAdmin: true,
+      // The legacy war runs on docker-compose from livingatlases/dashboard 2.3 and later
+      // (la-docker-compose services/dashboard.yml.j2). The modern replacement is
+      // atlas-index's dashboard-ui, which has no published image yet.
+      dockerSupport: true,
       artifacts: 'dashboard',
       repository: 'https://github.com/AtlasOfLivingAustralia/dashboard',
       path: '',

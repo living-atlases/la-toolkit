@@ -124,7 +124,7 @@ void main() {
     final LAProject p = portal();
     expect(
       () => changeServers(p, remove: <String>['vm1']),
-      refusal('still runs collectory, dashboard'),
+      refusal('still runs collectory, webapi, dashboard'),
     );
     expect(
       () => changeServers(p, remove: <String>['dc2']),

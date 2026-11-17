@@ -10,7 +10,7 @@ import 'package:la_toolkit_core/models/la_service_deploy.dart';
 import 'package:la_toolkit_core/placement/placement_changes.dart';
 import 'package:test/test.dart';
 
-/// A hybrid portal as it is stored: collectory and dashboard on the VM
+/// A hybrid portal as it is stored: collectory, dashboard and webapi on the VM
 /// `vm1`; compose clusters on `dc1` (ala_hub, cas, spatial pinned to 1.0.0)
 /// and `dc2` (ala_hub); `new1` a server with nothing yet. Built, then read
 /// back from JSON, so nothing survives that the backend would not keep.
@@ -32,6 +32,10 @@ LAProject portal() {
   for (final String s in <String>[
     collectory,
     'dashboard',
+    // The only VM-only service here: it has no docker-compose implementation, which
+    // is what the refusal below is about (dashboard does have one since it runs from
+    // livingatlases/dashboard).
+    'webapi',
     alaHub,
     cas,
     spatial,
@@ -42,6 +46,7 @@ LAProject portal() {
   p.assignByType(id('vm1'), DeploymentType.vm, <String>[
     collectory,
     'dashboard',
+    'webapi',
   ]);
   p.assignByType(id('dc1'), DeploymentType.vm, <String>[dockerCompose]);
   p.assignByType(id('dc2'), DeploymentType.vm, <String>[dockerCompose]);
@@ -279,7 +284,7 @@ void main() {
       ),
       (
         const ServiceMove(
-          service: 'dashboard',
+          service: 'webapi',
           to: 'dc2',
           toLeg: PlacementLeg.docker,
         ),
