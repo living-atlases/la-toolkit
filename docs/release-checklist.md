@@ -13,7 +13,7 @@ of `docker/u22/Dockerfile`), builds the image with the frontend and the MCP serv
 the checkout and the backend from its own repo, and then `docker/ci/smoke.sh`: the
 backend suite inside the image, a cold start on an empty `mongo:8` initialised as
 `docker-compose.yml` does, the version the backend reports, the docker client of the fast
-deploy, an MCP `initialize`, and generator-living-atlas (the release in the image and the newest one) writing the inventories of a one host portal with the image's node and yo. Nothing is pushed unless all of it passes, and the tags of
+deploy, an MCP `initialize`, and generator-living-atlas (the release the Dockerfile pins, which the image has to ship, and the newest one) writing the inventories of a one host portal with the image's node and yo. Nothing is pushed unless all of it passes, and the tags of
 one build are checked to be the same digest. A release build then creates the GitHub
 release and publishes the backend-less demo at toolkit-demo.l-a.site (the `demo` target
 of the Dockerfile, `docker/ci/publish-demo.sh`), checking the version the site serves.
@@ -25,6 +25,7 @@ of the Dockerfile, `docker/ci/publish-demo.sh`), checking the version the site s
 - `version` in `la-toolkit-backend/package.json` to `X.Y.Z`.
 - The `image:` of the `la-toolkit` service in `docker-compose.yml` to `X.Y.Z`. That is
   what a first-time installer gets, whatever `latest` points at.
+- The `generator-living-atlas@X.Y.Z` that `docker/u22/Dockerfile` installs to the newest generator release. The image build fails if the image does not ship the pinned one.
 - Push both repos and wait for the `dev` build to go green: it is the same build the tag
   will run.
 

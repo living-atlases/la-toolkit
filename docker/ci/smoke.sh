@@ -7,9 +7,10 @@
 #   3. a cold start on an empty mongo:8 initialised by mongo-init.sh, as in
 #      docker-compose.yml: the backend answers and reports EXPECTED_VERSION;
 #   4. the image's docker client and the MCP server answer;
-#   5. the image's node and yo run generator-living-atlas: the release the image
-#      ships and the newest one, installed as the backend installs the release a
-#      project selects, both write the inventories of a one host portal.
+#   5. the image ships the generator-living-atlas release the Dockerfile pins,
+#      and its node and yo run it and the newest one, installed as the backend
+#      installs the release a project selects: both write the inventories of a
+#      one host portal.
 # Usage: docker/ci/smoke.sh IMAGE EXPECTED_VERSION
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -91,6 +92,12 @@ generate() {
       yo living-atlas --replay-dont-ask --force >/tmp/smoke-gen.log 2>&1 &&
       ls ./*-inventories/*-inventory.ini >/dev/null'
 }
+dockerfile="${DOCKERFILE:-docker/u22/Dockerfile}"
+pinned="$(sed -n 's/.*npm install -g generator-living-atlas@\([0-9][0-9.]*\).*/\1/p' "$dockerfile" | head -1)"
+[ -n "$pinned" ] || fail "5: $dockerfile does not pin a generator-living-atlas release"
+shipped="$(generator_version)"
+[ "$shipped" = "$pinned" ] || fail "5: the image ships generator-living-atlas $shipped, $dockerfile pins $pinned"
+pass "the image ships generator-living-atlas $pinned, as $dockerfile pins"
 generate || {
   docker exec "$run-app" tail -20 /tmp/smoke-gen.log >&2
   fail "5: the generator the image ships ($(generator_version)) does not run"

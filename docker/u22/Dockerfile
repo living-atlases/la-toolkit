@@ -167,8 +167,12 @@ RUN su - ubuntu -c 'npm install -g yo@5.1.0'
 RUN su - ubuntu -c 'npm install -g sails'
 RUN su - ubuntu -c 'npm install -g forever'
 RUN su - ubuntu -c 'npm install -g migrate-mongo'
-RUN echo "2021060901"
-RUN su - ubuntu -c 'npm install -g generator-living-atlas'
+# Pinned: Docker caches an unpinned install and the image keeps whatever release
+# was the newest when that layer was built (1.9.17 was still there in December
+# 2026, four releases later). The backend installs the release each project
+# selects; this is the one a new image starts with, and docker/ci/smoke.sh
+# checks the image has it. Bump it with each generator release.
+RUN su - ubuntu -c 'npm install -g generator-living-atlas@1.10.0'
 
 # base-branding deps
 RUN su - ubuntu -c 'cd /home/ubuntu/base-branding && npm install'
