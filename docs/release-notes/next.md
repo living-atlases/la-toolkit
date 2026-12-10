@@ -23,6 +23,10 @@ An AI agent can now change through the MCP what used to need the Tune page, bioc
 - **The dashboard** can be placed on a docker-compose host, with la-docker-compose 1.15.0 or later. Only dashboard 2.3 and later have an image: the lint sends older versions to 2.6.
 - **Data hubs.** A compose host that only carries a hub counts as a compose host: the docker leg of a deploy used to refuse it. A hub placed on its VM and on a compose host at the same time, to try it there, deploys from the compose host: its inventory used to stop parsing.
 
+## generator-living-atlas 1.10.0
+
+generator-living-atlas 1.10.0 leaves behind the security advisories of simple-git, cross-spawn and brace-expansion. The inventories it writes do not change. It needs Node.js 22.18 or later, which the toolkit image has since 1.8.0, and the image build now checks that both the generator it ships and the newest one write the inventories of a portal. A toolkit 1.7.1 or older runs Node.js 20: there generator 1.10.0 stops and says so, and 1.9.18 is the last release to select.
+
 ## Branding
 
 The theme thumbnails are regenerated from base-branding, where each theme now has its own look. The `material` theme no longer exists there: it leaves the picker, and a project saved with it opens on `clean`, which is what base-branding builds it as.
