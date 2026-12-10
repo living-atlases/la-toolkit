@@ -66,7 +66,7 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
         DEBIAN_FRONTEND=noninteractive apt-get install -y \
         ca-certificates libbrotli1 software-properties-common python3-docopt sudo curl byobu jq rsync \
         python3-dev git python3-pip python3-minimal \
-        monitoring-plugins iputils-ping openjdk-8-jre zip unzip \
+        monitoring-plugins iputils-ping zip unzip \
         gnupg2 sshpass openssh-client vim netcat-openbsd expect less \
         bash-completion cron-apt python-is-python3 && \
         rm -rf /var/lib/apt/lists/* && \
@@ -105,11 +105,6 @@ RUN curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o /etc
         DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y nodejs && \
         rm -rf /var/lib/apt/lists/* && \
         apt-get clean
-
-# CAS utils. The jar at the commit that last changed it (2017), not at whatever
-# master holds on the day of the build, and checked.
-RUN curl -fsSL -o /usr/local/bin/jwk-gen.jar https://raw.githubusercontent.com/apereo/cas/ebb88134e21cbaa6418997c85df01f8fe124d219/etc/jwk-gen.jar && \
-        echo "62280f5d05a1568ef4cb234c10ace243499cb45c7f4616761dd9942cb480093a  /usr/local/bin/jwk-gen.jar" | sha256sum -c -
 
 # The 'ubuntu' user runs everything. The base image brings it since 24.04, with
 # the uid the volumes of the earlier images have (1000).
@@ -183,14 +178,16 @@ RUN echo "2021090201 (change this date to rebuild & repeat this and the followin
 RUN su - ubuntu -c 'git clone --depth 1 https://github.com/living-atlases/base-branding.git /home/ubuntu/base-branding'
 RUN su - ubuntu -c 'cd /home/ubuntu/base-branding && git submodule update --init --recursive'
 
-# yeoman, LA generator, sails and related. Pinned to the releases the image
-# already had: unpinned, each stayed at whatever its cached layer installed.
+# yeoman and forever (launch.sh keeps the backend up with it), for every user
+# and outside /home/ubuntu/.npm-packages: docker-compose.yml keeps that directory
+# in a volume, so what is installed there stays at the release of the first
+# image an installation ran. The image owns its tools; the volume keeps the
+# generator-living-atlas releases the projects select.
+RUN npm install -g yo@8.1.0 forever@4.0.3 && npm cache clean --force
+
+# The generator, in the prefix of the ubuntu user (the volume above).
 RUN su - ubuntu -c 'mkdir -p "/home/ubuntu/.npm-packages/lib"'
 RUN su - ubuntu -c 'npm config set prefix "/home/ubuntu/.npm-packages"'
-RUN su - ubuntu -c 'npm install -g yo@5.1.0'
-RUN su - ubuntu -c 'npm install -g sails@1.5.18'
-RUN su - ubuntu -c 'npm install -g forever@4.0.3'
-RUN su - ubuntu -c 'npm install -g migrate-mongo@14.0.7'
 # Pinned: Docker caches an unpinned install and the image keeps whatever release
 # was the newest when that layer was built (1.9.17 was still there in December
 # 2026, four releases later). The backend installs the release each project
@@ -300,8 +297,13 @@ RUN echo "apt refresh: ${APT_REFRESH}" && \
         rm -rf /var/lib/apt/lists/* && \
         apt-get clean
 
-# No trust store in the image may keep a distrusted root (system bundle, Java
-# cacerts, certifi, Node).
+# npm, pinned: the one Node.js brings is the one of the day that Node.js was
+# released. After the layer above, which may bring a new nodejs package and its
+# npm with it.
+RUN npm install -g npm@11.21.3 && npm cache clean --force
+
+# No trust store in the image may keep a distrusted root (system bundle,
+# certifi, Node; Java's too if an image ever has one again).
 COPY docker/image/ca-distrust-check.sh /usr/local/bin/ca-distrust-check
 RUN /usr/local/bin/ca-distrust-check
 

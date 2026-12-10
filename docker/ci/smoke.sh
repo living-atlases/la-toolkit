@@ -14,7 +14,11 @@
 #   6. no security update of Ubuntu is pending in the image.
 #   7. what a deploy and the backend's helpers run: the Ansible the Dockerfile
 #      pins, on a Python it supports, playing with the image's ansible.cfg and
-#      callbacks; jwk-gen.jar; the nagios plugins and check_by_ssh.
+#      callbacks; the CAS keys, which need no JVM; the nagios plugins and
+#      check_by_ssh;
+#   8. the tools the image owns (yo, forever, npm) are the releases the
+#      Dockerfile pins and live outside the volume of the ubuntu user's npm
+#      prefix; launch.sh removes the copies an older image left there.
 # Usage: docker/ci/smoke.sh IMAGE EXPECTED_VERSION
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -128,7 +132,7 @@ pending="$(docker exec -u root "$run-app" bash -c 'apt-get update -qq >/dev/null
 }
 pass "no security update of Ubuntu is pending in the image"
 
-# 7. The deploy tooling. A new base image changes Python, Java and the plugin
+# 7. The deploy tooling. A new base image changes Python and the plugin
 #    packages under it without the backend suite noticing.
 core="$(sed -n 's/.*ansible-core==\([0-9][0-9.]*\).*/\1/p' "$dockerfile" | head -1)"
 [ -n "$core" ] || fail "7: $dockerfile does not pin ansible-core"
@@ -149,11 +153,37 @@ docker exec "$run-app" bash -lc 'cd /tmp &&
   fail "7: a local play with the image's ansible.cfg and callbacks does not run clean"
 }
 pass "ansible-core $core plays on the image's Python with its ansible.cfg and callbacks"
-docker exec "$run-app" bash -lc 'set -o pipefail
-  java -jar /usr/local/bin/jwk-gen.jar -t oct -s 256 | grep -v Full | jq -e ".k | length > 20" >/dev/null' ||
-  fail "7: jwk-gen.jar does not write a key with the image's java"
+# The CAS keys: the lengths of 512, 256, 512 and 128 random bits in base64url.
+docker exec "$run-app" bash -c 'set -o pipefail
+  curl -fsS http://localhost:2010/api/v1/cas-gen |
+    jq -e "[.pac4j_cookie_signing_key, .pac4j_cookie_encryption_key, .cas_webflow_signing_key, .cas_webflow_encryption_key]
+           | map(length) == [86, 43, 86, 22]" >/dev/null &&
+  curl -fsS http://localhost:2010/api/v1/cas-gen/256 | jq -e ".value | test(\"^[A-Za-z0-9_-]{43}$\")" >/dev/null &&
+  [ "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:2010/api/v1/cas-gen/7)" = 400 ]' ||
+  fail "7: the backend does not write the CAS keys, or takes a size that is not one"
+docker exec "$run-app" bash -lc '! command -v java >/dev/null' ||
+  fail "7: the image has a JVM again: nothing in it needs one"
 # By their output: a nagios plugin answers --version with status 3 (UNKNOWN).
 docker exec "$run-app" bash -lc '/usr/lib/nagios/plugins/check_tcp --version | grep -q "^check_tcp v" &&
   /usr/local/bin/check_by_ssh --version | grep -q "^check_by_ssh v"' ||
   fail "7: the nagios plugins or check_by_ssh do not run in the image"
-pass "jwk-gen.jar, the nagios plugins and check_by_ssh run in the image"
+pass "the backend writes the CAS keys without a JVM; the nagios plugins and check_by_ssh run"
+
+# 8. The tools the image owns.
+pin() { sed -n "s/^RUN npm install -g .*\\b$1@\\([0-9][0-9.]*\\).*/\\1/p" "$dockerfile" | head -1; }
+for tool in yo forever npm; do
+  want="$(pin "$tool")"
+  [ -n "$want" ] || fail "8: $dockerfile does not pin $tool"
+  has="$(docker exec "$run-app" bash -lc "$tool --version 2>/dev/null | tail -1 | sed 's/^v//'")"
+  [ "$has" = "$want" ] || fail "8: the image runs $tool $has, $dockerfile pins $want"
+  where="$(docker exec "$run-app" bash -lc "command -v $tool")"
+  [ "$where" = "/usr/bin/$tool" ] || fail "8: $tool runs from $where, not from /usr/bin"
+done
+docker exec "$run-app" bash -lc 'ls "$NPM_PACKAGES/lib/node_modules"' >"/tmp/$run-prefix.txt"
+[ "$(cat "/tmp/$run-prefix.txt")" = generator-living-atlas ] || {
+  cat "/tmp/$run-prefix.txt" >&2
+  rm -f "/tmp/$run-prefix.txt"
+  fail "8: the ubuntu user's npm prefix (a volume in docker-compose.yml) holds more than the generator"
+}
+rm -f "/tmp/$run-prefix.txt"
+pass "yo, forever and npm are the pinned releases, in /usr; the npm volume holds only the generator"
