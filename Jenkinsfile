@@ -121,6 +121,7 @@ pipeline {
                     docker build --pull -f "$DOCKERFILE" \
                       --build-arg BACKEND_REF="$BACKEND_REF" \
                       --build-arg BACKEND_SHA="$BACKEND_SHA" \
+                      --build-arg APT_REFRESH="$(date -u +%Y%m%dT%H%M%SZ)" \
                       --label org.opencontainers.image.source=https://github.com/living-atlases/la-toolkit \
                       --label org.opencontainers.image.revision="$(git rev-parse HEAD)" \
                       --label org.opencontainers.image.version="${RELEASE_TAG:-dev}" \

@@ -10,7 +10,8 @@
 #   5. the image ships the generator-living-atlas release the Dockerfile pins,
 #      and its node and yo run it and the newest one, installed as the backend
 #      installs the release a project selects: both write the inventories of a
-#      one host portal.
+#      one host portal;
+#   6. no security update of Ubuntu is pending in the image.
 # Usage: docker/ci/smoke.sh IMAGE EXPECTED_VERSION
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -112,3 +113,14 @@ generate || {
   fail "5: the newest generator-living-atlas ($(generator_version)) does not run with the image's node and yo"
 }
 pass "the newest generator-living-atlas ($(generator_version)) writes inventories"
+
+
+# 6. Ubuntu's security updates. The Dockerfile applies them in a layer that is
+#    rebuilt on every CI build; a cached image would still have some pending.
+pending="$(docker exec -u root "$run-app" bash -c 'apt-get update -qq >/dev/null 2>&1 || exit 9
+  apt list --upgradable 2>/dev/null | grep -c -- "-security"' || true)"
+[ "$pending" = 0 ] || {
+  docker exec -u root "$run-app" bash -c 'apt list --upgradable 2>/dev/null | grep -- "-security"' >&2 || true
+  fail "6: security updates of Ubuntu not applied in the image: ${pending:-apt-get update failed}"
+}
+pass "no security update of Ubuntu is pending in the image"

@@ -59,11 +59,12 @@ FROM ubuntu:22.04
 # libbrotli1 for Broccoli2Shell (2026-10-28); the checks at the end of this stage
 # fail the build otherwise.
 RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
+        DEBIAN_FRONTEND=noninteractive apt-get -y upgrade && \
         DEBIAN_FRONTEND=noninteractive apt-get install -y \
         ca-certificates libbrotli1 software-properties-common python3-docopt sudo curl byobu jq rsync \
         python3-dev git python3-pip python3-minimal 'python2.*-minimal' \
         nagios-plugins iputils-ping openjdk-8-jre zip unzip \
-        gnupg2 sshpass openssh-client openssh-server vim netcat expect less \
+        gnupg2 sshpass openssh-client vim netcat expect less \
         bash-completion cron-apt python-is-python3 && \
         rm -rf /var/lib/apt/lists/* && \
         apt-get clean
@@ -73,6 +74,8 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
 # /var/run/docker.sock, mounted in docker-compose.yml. No daemon in here.
 RUN install -m 0755 -d /etc/apt/keyrings && \
         curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc && \
+        gpg --show-keys --with-colons /etc/apt/keyrings/docker.asc | \
+          grep -q '^fpr:::::::::9DC858229FC7DD38854AE2D88D81803C0EBFCD88:' && \
         echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu jammy stable" \
           > /etc/apt/sources.list.d/docker.list && \
         DEBIAN_FRONTEND=noninteractive apt-get update && \
@@ -85,14 +88,23 @@ RUN python3 -m pip install --upgrade pip cffi
 RUN python3 -m pip install setuptools
 RUN python3 -m pip install ansible==10.3.0 ansible-core==2.17.3
 
-# Install node via APT
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
+# Install node via APT: the NodeSource repository, written here and not by their
+# setup script piped into a root shell, with the key checked by fingerprint.
+RUN curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o /etc/apt/keyrings/nodesource.asc && \
+        gpg --show-keys --with-colons /etc/apt/keyrings/nodesource.asc | \
+          grep -q '^fpr:::::::::6F71F525282841EEDAF851B42F59B5F99B1BE0B4:' && \
+        echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/nodesource.asc] https://deb.nodesource.com/node_22.x nodistro main" \
+          > /etc/apt/sources.list.d/nodesource.list && \
+        printf 'Package: nodejs\nPin: origin deb.nodesource.com\nPin-Priority: 600\n' > /etc/apt/preferences.d/nodejs && \
+        DEBIAN_FRONTEND=noninteractive apt-get update && \
         DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y nodejs && \
         rm -rf /var/lib/apt/lists/* && \
         apt-get clean
 
-# CAS utils
-RUN curl -o /usr/local/bin/jwk-gen.jar --location --remote-header-name --remote-name https://raw.githubusercontent.com/apereo/cas/master/etc/jwk-gen.jar
+# CAS utils. The jar at the commit that last changed it (2017), not at whatever
+# master holds on the day of the build, and checked.
+RUN curl -fsSL -o /usr/local/bin/jwk-gen.jar https://raw.githubusercontent.com/apereo/cas/ebb88134e21cbaa6418997c85df01f8fe124d219/etc/jwk-gen.jar && \
+        echo "62280f5d05a1568ef4cb234c10ace243499cb45c7f4616761dd9942cb480093a  /usr/local/bin/jwk-gen.jar" | sha256sum -c -
 
 # Be use 'ubuntu' user by default, let's create
 RUN useradd -ms /bin/bash ubuntu
@@ -118,14 +130,18 @@ RUN mkdir -p /home/ubuntu/.ssh/assh.d && \
         chown ubuntu:ubuntu -R /home/ubuntu/.ssh
 
 # assh install
-RUN curl -L -o /tmp/assh.tar.gz -O https://github.com/moul/assh/releases/download/v2.16.0/assh_2.16.0_linux_amd64.tar.gz
-RUN cd /tmp/ && tar xfvz assh.tar.gz assh && mv assh /usr/local/bin/
+# The sha256 is the one of the release's assh_2.16.0_checksums.txt.
+RUN curl -fsSL -o /tmp/assh.tar.gz https://github.com/moul/assh/releases/download/v2.16.0/assh_2.16.0_linux_amd64.tar.gz && \
+        echo "8c1329f23d6a23e1e7318eda09510774512ed0b3fd9e0c7a5b9ee74c8af53572  /tmp/assh.tar.gz" | sha256sum -c -
+RUN cd /tmp/ && tar xfvz assh.tar.gz assh && mv assh /usr/local/bin/ && rm assh.tar.gz
 RUN chown root:root /usr/local/bin/assh
 RUN echo 'alias ssh="assh wrapper ssh --"' >> /home/ubuntu/.profile
 RUN echo 'alias ssh="assh wrapper ssh --"' >> /home/ubuntu/.bashrc
 
-# ttyd
-RUN curl -o /usr/local/bin/ttyd --location --remote-header-name --remote-name https://github.com/tsl0922/ttyd/releases/download/1.6.3/ttyd.x86_64
+# ttyd. The 1.6.3 release publishes no checksums: this is the sha256 of the binary
+# every image has shipped, so a changed download fails the build.
+RUN curl -fsSL -o /usr/local/bin/ttyd https://github.com/tsl0922/ttyd/releases/download/1.6.3/ttyd.x86_64 && \
+        echo "d69320cc45f51d144242935abe3443ad7d2fd1356a6732879ab175a406eafa85  /usr/local/bin/ttyd" | sha256sum -c -
 RUN chmod +x /usr/local/bin/ttyd
 
 # byobu
@@ -160,13 +176,14 @@ RUN echo "2021090201 (change this date to rebuild & repeat this and the followin
 RUN su - ubuntu -c 'git clone --depth 1 https://github.com/living-atlases/base-branding.git /home/ubuntu/base-branding'
 RUN su - ubuntu -c 'cd /home/ubuntu/base-branding && git submodule update --init --recursive'
 
-# yeoman, LA generator, sails and related
+# yeoman, LA generator, sails and related. Pinned to the releases the image
+# already had: unpinned, each stayed at whatever its cached layer installed.
 RUN su - ubuntu -c 'mkdir -p "/home/ubuntu/.npm-packages/lib"'
 RUN su - ubuntu -c 'npm config set prefix "/home/ubuntu/.npm-packages"'
 RUN su - ubuntu -c 'npm install -g yo@5.1.0'
-RUN su - ubuntu -c 'npm install -g sails'
-RUN su - ubuntu -c 'npm install -g forever'
-RUN su - ubuntu -c 'npm install -g migrate-mongo'
+RUN su - ubuntu -c 'npm install -g sails@1.5.18'
+RUN su - ubuntu -c 'npm install -g forever@4.0.3'
+RUN su - ubuntu -c 'npm install -g migrate-mongo@14.0.7'
 # Pinned: Docker caches an unpinned install and the image keeps whatever release
 # was the newest when that layer was built (1.9.17 was still there in December
 # 2026, four releases later). The backend installs the release each project
@@ -183,9 +200,13 @@ RUN su - ubuntu -c 'git clone --branch v2.4.1 https://github.com/AtlasOfLivingAu
 # la-docker-compose (checked out/updated at deploy time by docker-compose-select)
 RUN su - ubuntu -c 'git clone --recurse-submodules https://github.com/living-atlases/la-docker-compose.git /home/ubuntu/ansible/la-docker-compose'
 
-# apt.gbif.es LA pipelines and deps
-RUN echo "deb [arch=amd64] https://apt.gbif.es/ bionic main" > /etc/apt/sources.list.d/ala.list && \
-        apt-key adv --keyserver keyserver.ubuntu.com --recv-keys F697D8D2ADB9E24A
+# apt.gbif.es, where the backend reads the la-pipelines releases (apt-cache
+# madison). Its key signs that repository only: apt-key made it trusted for
+# every repository, Ubuntu's included.
+COPY docker/u22/apt-gbif-es.asc /etc/apt/keyrings/apt-gbif-es.asc
+RUN gpg --show-keys --with-colons /etc/apt/keyrings/apt-gbif-es.asc | \
+          grep -q '^fpr:::::::::A04AE8DD5C8EEB896B0E004AF697D8D2ADB9E24A:' && \
+        echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/apt-gbif-es.asc] https://apt.gbif.es/ bionic main" > /etc/apt/sources.list.d/ala.list
 
 # la-pipelines dependencies (commented right now as we only need to check the la-pipelines available)
 # yq
@@ -260,6 +281,17 @@ EXPOSE 2010
 
 # Used by ttyd
 EXPOSE 2011
+
+# Ubuntu's security updates published since the layers above were built. Docker
+# caches those layers for weeks; APT_REFRESH changes in every CI build
+# (Jenkinsfile), so this one always runs, and docker/ci/smoke.sh fails the build
+# if the image still has a security update pending.
+ARG APT_REFRESH=none
+RUN echo "apt refresh: ${APT_REFRESH}" && \
+        DEBIAN_FRONTEND=noninteractive apt-get update && \
+        DEBIAN_FRONTEND=noninteractive apt-get -y upgrade && \
+        rm -rf /var/lib/apt/lists/* && \
+        apt-get clean
 
 # No trust store in the image may keep a distrusted root (system bundle, Java
 # cacerts, certifi, Node).
