@@ -138,9 +138,9 @@ RUN mkdir -p /home/ubuntu/.ssh/assh.d && \
         chown ubuntu:ubuntu -R /home/ubuntu/.ssh
 
 # assh install
-# The sha256 is the one of the release's assh_2.16.0_checksums.txt.
-RUN curl -fsSL -o /tmp/assh.tar.gz https://github.com/moul/assh/releases/download/v2.16.0/assh_2.16.0_linux_amd64.tar.gz && \
-        echo "8c1329f23d6a23e1e7318eda09510774512ed0b3fd9e0c7a5b9ee74c8af53572  /tmp/assh.tar.gz" | sha256sum -c -
+# The sha256 is the one of the release's assh_2.17.4_checksums.txt.
+RUN curl -fsSL -o /tmp/assh.tar.gz https://github.com/moul/assh/releases/download/v2.17.4/assh_2.17.4_linux_amd64.tar.gz && \
+        echo "1c98bebe05251724693d6ae7ec911f62e16c955cc09453b14c6c29601b1a372b  /tmp/assh.tar.gz" | sha256sum -c -
 RUN cd /tmp/ && tar xfvz assh.tar.gz assh && mv assh /usr/local/bin/ && rm assh.tar.gz
 RUN chown root:root /usr/local/bin/assh
 RUN echo 'alias ssh="assh wrapper ssh --"' >> /home/ubuntu/.profile
