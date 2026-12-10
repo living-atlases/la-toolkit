@@ -1,0 +1,35 @@
+An AI agent can now change through the MCP what used to need the Tune page, biocollect, ecodata, pdfgen and the dashboard can run on docker-compose, and a deploy that is still running is no longer shown as a failed one.
+
+## Deploys
+
+- **A running deploy is not a failed one.** Closing the Ansible console while its deploy was still running opened a results page saying "The command didn't finished correctly" over a chart of zeros, and stored the run as aborted even when it finished well later. Closing a live console now asks: abort the run and see how far it got, or leave it running and come back later.
+- **The history says what happened.** A verdict is stored only once there is one, and a run that was labelled wrong before is corrected the next time it is opened. A run with no play recap (cancelled, killed or still going) says which of those it is and points at the log, instead of drawing an empty summary.
+- **alerts 5.2.5 and later get Java 17.** They were matched with Java 11 and failed with `UnsupportedClassVersionError`.
+- **Ubuntu 24.04** is no longer reported by the lint as under testing: it runs container hosts in production.
+
+## MCP
+
+- **`la_set_releases` takes `serviceVersions`**, the version of each service in use (the image tag on docker-compose), as the Tune page selectors do. It works on hubs too. Services that are not in use or not placed are refused.
+- **`la_set_variables`** changes the variables the Tune page offers for a portal or a hub (a hub's `branding_source`, for one). Preview first, secrets hidden.
+- **`la_set_extras`** reads and writes the Ansible Extras, the "Other variables" box of the Tune page: `docker_config_files`, `menu_config_json`, per-service overrides. It previews the change line by line, and a save turns on the Tune page's advanced switch, so the text is never invisible in the UI.
+- **`la_create_project` takes `nameSuffix`**, for portals on a domain they share: `uk` gives `records-uk.l-a.site`, inside the domain's wildcard certificate and clear of the portals already there.
+- **`la_deploy` answers with `stagingWarning`** when a run reaches production on a portal that has a staging host.
+- **`la_list_runs` reads the whole run history**, not only the five newest runs, and an older run id can be looked up.
+- **A hub save also stores its portal.** The portal keeps a copy of each hub's configuration, and a hub's inventory is generated from it: saving only the hub left a hub that had moved to docker with an inventory that still placed it on its VM. The portal is backed up first, as the hub is.
+
+## docker-compose
+
+- **biocollect, ecodata and pdfgen** can be placed on docker-compose hosts, with la-docker-compose 1.13.1 or later. They default to the versions that have an image: biocollect 8.4, ecodata 5.9.2 and pdfgen 1.3. The lint asks for ecodata and pdfgen on the same compose server as biocollect, which reaches them inside that server, and keeps ecodata-reporting on a VM. Enabling events no longer enables ecodata-reporting.
+- **The dashboard** can be placed on a docker-compose host, with la-docker-compose 1.15.0 or later. Only dashboard 2.3 and later have an image: the lint sends older versions to 2.6.
+- **Data hubs.** A compose host that only carries a hub counts as a compose host: the docker leg of a deploy used to refuse it. A hub placed on its VM and on a compose host at the same time, to try it there, deploys from the compose host: its inventory used to stop parsing.
+
+## Branding
+
+The theme thumbnails are regenerated from base-branding, where each theme now has its own look. The `material` theme no longer exists there: it leaves the picker, and a project saved with it opens on `clean`, which is what base-branding builds it as.
+
+## Documentation
+
+- [Set up a Living Atlas portal with an AI agent](https://github.com/living-atlases/la-toolkit/blob/master/docs/agent-portal-setup.md): a prompt to paste into an agent, covering topology, the first deploy, moving services from VMs to containers, hubs, first data, backups and daily operation.
+- [Connect an agent to the toolkit](https://github.com/living-atlases/la-toolkit/blob/master/docs/agent-mcp-setup.md): installing and registering the MCP server and the knowledge base.
+
+Nothing to do when upgrading.
