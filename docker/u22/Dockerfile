@@ -52,7 +52,11 @@ RUN cp assets/env.production-demo.txt build/web/assets/env.production.txt && \
 FROM scratch AS demo
 COPY --from=demo-build /src/build/web/ /
 
-FROM ubuntu:22.04
+# The directory keeps its old name (u22): the Jenkins job, the compose file and
+# the docs point at it. The base is the Ubuntu LTS whose Python the Ansible of
+# ala-install supports: ansible-core 2.17 runs on Python 3.10 to 3.12, and
+# 24.04 has 3.12 (26.04 has 3.14).
+FROM ubuntu:24.04
 
 # Install some dependencies via APT. ca-certificates is listed so that a rebuild
 # after a CA distrust (eMudhra, 2026-10-17) always gets the fixed package, and
@@ -62,9 +66,9 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
         DEBIAN_FRONTEND=noninteractive apt-get -y upgrade && \
         DEBIAN_FRONTEND=noninteractive apt-get install -y \
         ca-certificates libbrotli1 software-properties-common python3-docopt sudo curl byobu jq rsync \
-        python3-dev git python3-pip python3-minimal 'python2.*-minimal' \
-        nagios-plugins iputils-ping openjdk-8-jre zip unzip \
-        gnupg2 sshpass openssh-client vim netcat expect less \
+        python3-dev git python3-pip python3-minimal \
+        monitoring-plugins iputils-ping openjdk-8-jre zip unzip \
+        gnupg2 sshpass openssh-client vim netcat-openbsd expect less \
         bash-completion cron-apt python-is-python3 && \
         rm -rf /var/lib/apt/lists/* && \
         apt-get clean
@@ -76,16 +80,18 @@ RUN install -m 0755 -d /etc/apt/keyrings && \
         curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc && \
         gpg --show-keys --with-colons /etc/apt/keyrings/docker.asc | \
           grep -q '^fpr:::::::::9DC858229FC7DD38854AE2D88D81803C0EBFCD88:' && \
-        echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu jammy stable" \
+        echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
           > /etc/apt/sources.list.d/docker.list && \
         DEBIAN_FRONTEND=noninteractive apt-get update && \
         DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y docker-ce-cli docker-buildx-plugin && \
         rm -rf /var/lib/apt/lists/* && \
         apt-get clean
 
-# Install ansible via PIP
-RUN python3 -m pip install --upgrade pip cffi
-RUN python3 -m pip install setuptools
+# Install ansible via PIP, at the version ala-install supports (its README). The
+# image is the environment, so pip installs next to Ubuntu's Python packages
+# (PEP 668 refuses that unless told so); pip itself stays Ubuntu's.
+ENV PIP_BREAK_SYSTEM_PACKAGES=1
+RUN python3 -m pip install cffi setuptools
 RUN python3 -m pip install ansible==10.3.0 ansible-core==2.17.3
 
 # Install node via APT: the NodeSource repository, written here and not by their
@@ -106,8 +112,10 @@ RUN curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o /etc
 RUN curl -fsSL -o /usr/local/bin/jwk-gen.jar https://raw.githubusercontent.com/apereo/cas/ebb88134e21cbaa6418997c85df01f8fe124d219/etc/jwk-gen.jar && \
         echo "62280f5d05a1568ef4cb234c10ace243499cb45c7f4616761dd9942cb480093a  /usr/local/bin/jwk-gen.jar" | sha256sum -c -
 
-# Be use 'ubuntu' user by default, let's create
-RUN useradd -ms /bin/bash ubuntu
+# The 'ubuntu' user runs everything. The base image brings it since 24.04, with
+# the uid the volumes of the earlier images have (1000).
+RUN id ubuntu >/dev/null 2>&1 || useradd -ms /bin/bash ubuntu
+RUN test "$(id -u ubuntu)" = 1000
 RUN adduser ubuntu sudo
 # This helps ansible to run faster
 RUN echo 'Defaults:ubuntu !requiretty' >> /etc/sudoers
@@ -299,11 +307,12 @@ COPY docker/u22/ca-distrust-check.sh /usr/local/bin/ca-distrust-check
 RUN /usr/local/bin/ca-distrust-check
 
 # libbrotli1 with the Broccoli2Shell fix (CVE-2026-111497, USN-8956-1): 1.8.2
-# shipped 1.0.9-2build6 from the base image. Listed in the apt install above so a
-# rebuild always takes the fixed package; this fails the build otherwise.
+# shipped an unfixed one from the base image. Listed in the apt install above so a
+# rebuild always takes the fixed package; this fails the build otherwise. The
+# version is the fixed one of Ubuntu 24.04: change it with the base image.
 RUN v=$(dpkg-query -W -f='${Version}' libbrotli1) && \
-        dpkg --compare-versions "$v" ge 1.0.9-2ubuntu0.1 || \
-        { echo "libbrotli1 $v < 1.0.9-2ubuntu0.1 (CVE-2026-111497)" >&2; exit 1; }
+        dpkg --compare-versions "$v" ge 1.1.0-2ubuntu0.1 || \
+        { echo "libbrotli1 $v < 1.1.0-2ubuntu0.1 (CVE-2026-111497)" >&2; exit 1; }
 
 USER ubuntu
 

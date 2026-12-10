@@ -27,6 +27,10 @@ An AI agent can now change through the MCP what used to need the Tune page, bioc
 
 The image ships generator-living-atlas 1.10.0, which leaves behind the security advisories of simple-git, cross-spawn and brace-expansion. The inventories it writes do not change. The image used to install whatever release was the newest when its layer was built, and was still on 1.9.17; the release is now pinned, and the image build fails unless the image ships it and both it and the newest release write the inventories of a portal. 1.10.0 needs Node.js 22.18 or later, which the toolkit image has since 1.8.0. A toolkit 1.7.1 or older runs Node.js 20: there generator 1.10.0 stops and says so, and 1.9.18 is the last release to select.
 
+## The image
+
+The image is built on Ubuntu 24.04 (it was 22.04), with Python 3.12 under the Ansible that ala-install supports (ansible-core 2.17.3, which does not run on the Python 3.14 of Ubuntu 26.04). Python 2 and the SSH server leave the image: nothing in it used them. Every build applies Ubuntu's security updates and fails if one is still pending, what the image downloads is checked against a fingerprint or a checksum, and the build also checks that Ansible plays with the image's configuration. The `ubuntu` user keeps its uid, so the volumes of an earlier image work as they are.
+
 ## Branding
 
 The theme thumbnails are regenerated from base-branding, where each theme now has its own look. The `material` theme no longer exists there: it leaves the picker, and a project saved with it opens on `clean`, which is what base-branding builds it as.

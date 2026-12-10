@@ -4,7 +4,7 @@
 #   2. docker-compose.yml: the socket is opt-in in la-toolkit (a commented volume, with how to
 #      enable it and the root warning), on in la-toolkit-dev; both get DOCKER_GID; nothing else
 #      gains the socket;
-#   3. with --install (needs docker): that Dockerfile RUN, run as is in ubuntu:22.04, leaves a
+#   3. with --install (needs docker): that Dockerfile RUN, run as is in the image's base, leaves a
 #      working `docker` and `docker buildx` (the apt repo line and package names are right).
 # Usage: docker/test-fast-deploy-docker.sh [--install]
 set -eu
@@ -14,7 +14,11 @@ pass() { printf '[PASS] %s\n' "$*"; }
 fail() { printf '[FAIL] %s\n' "$*" >&2; exit 1; }
 
 df=docker/u22/Dockerfile
-grep -q 'download.docker.com/linux/ubuntu jammy stable' "$df" || fail "1: no Docker apt repo for jammy"
+# The suite is the base image's own codename, so a new base cannot keep the old suite.
+grep -q 'download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable' "$df" ||
+  fail "1: no Docker apt repo for the suite of the base image"
+base=$(sed -n 's/^FROM \(ubuntu:[0-9.]*\)$/\1/p' "$df")
+[ -n "$base" ] || fail "1: the image is not built on a ubuntu:X.Y base"
 grep -q 'apt-get install --no-install-recommends -y docker-ce-cli docker-buildx-plugin' "$df" ||
   fail "1: docker-ce-cli / docker-buildx-plugin not installed"
 pass "the image installs the docker CLI and buildx"
@@ -46,9 +50,9 @@ m = re.search(r"\nRUN (install -m 0755 -d /etc/apt/keyrings.*?)\n\n", s, re.S)
 print(m.group(1).replace("\\\n", " "))
 PY
 )
-  docker run --rm ubuntu:22.04 bash -euc "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -qq -y curl ca-certificates >/dev/null && $run >/dev/null && docker --version && docker buildx version" \
+  docker run --rm "$base" bash -euc "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -qq -y curl ca-certificates gnupg2 >/dev/null && $run >/dev/null && docker --version && docker buildx version" \
     >/tmp/fast-deploy-docker-install.log 2>&1 || { tail -20 /tmp/fast-deploy-docker-install.log >&2; fail "3: the install RUN failed"; }
   grep -q '^Docker version' /tmp/fast-deploy-docker-install.log && grep -q 'buildx' /tmp/fast-deploy-docker-install.log ||
     fail "3: no docker or buildx after the RUN"
-  pass "the Dockerfile RUN installs a working docker CLI and buildx in ubuntu:22.04"
+  pass "the Dockerfile RUN installs a working docker CLI and buildx in $base"
 fi

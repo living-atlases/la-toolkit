@@ -12,6 +12,9 @@
 #      installs the release a project selects: both write the inventories of a
 #      one host portal;
 #   6. no security update of Ubuntu is pending in the image.
+#   7. what a deploy and the backend's helpers run: the Ansible the Dockerfile
+#      pins, on a Python it supports, playing with the image's ansible.cfg and
+#      callbacks; jwk-gen.jar; the nagios plugins and check_by_ssh.
 # Usage: docker/ci/smoke.sh IMAGE EXPECTED_VERSION
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -124,3 +127,33 @@ pending="$(docker exec -u root "$run-app" bash -c 'apt-get update -qq >/dev/null
   fail "6: security updates of Ubuntu not applied in the image: ${pending:-apt-get update failed}"
 }
 pass "no security update of Ubuntu is pending in the image"
+
+# 7. The deploy tooling. A new base image changes Python, Java and the plugin
+#    packages under it without the backend suite noticing.
+core="$(sed -n 's/.*ansible-core==\([0-9][0-9.]*\).*/\1/p' "$dockerfile" | head -1)"
+[ -n "$core" ] || fail "7: $dockerfile does not pin ansible-core"
+docker exec "$run-app" bash -lc 'ansible-playbook --version' >"/tmp/$run-ansible.txt" 2>&1 ||
+  { cat "/tmp/$run-ansible.txt" >&2; fail "7: ansible-playbook does not run in the image"; }
+grep -q "core $core\]" "/tmp/$run-ansible.txt" ||
+  { cat "/tmp/$run-ansible.txt" >&2; fail "7: the image's ansible-core is not $core, as $dockerfile pins"; }
+# ansible-core 2.17 runs on Python 3.10 to 3.12 (its package metadata).
+grep -q -E 'python version = 3\.1[0-2]\.' "/tmp/$run-ansible.txt" ||
+  { cat "/tmp/$run-ansible.txt" >&2; fail "7: ansible-core $core runs on a Python it does not support"; }
+rm -f "/tmp/$run-ansible.txt"
+docker exec "$run-app" bash -lc 'cd /tmp &&
+  printf -- "- hosts: localhost\n  tasks:\n    - ansible.builtin.ping:\n" >smoke-play.yml &&
+  ansible-playbook -i localhost, -c local smoke-play.yml >smoke-play.log 2>&1 &&
+  grep -q "ok=2 .*failed=0" smoke-play.log &&
+  ! grep -q -i -E "skipping (callback )?plugin|traceback" smoke-play.log' || {
+  docker exec "$run-app" tail -30 /tmp/smoke-play.log >&2
+  fail "7: a local play with the image's ansible.cfg and callbacks does not run clean"
+}
+pass "ansible-core $core plays on the image's Python with its ansible.cfg and callbacks"
+docker exec "$run-app" bash -lc 'set -o pipefail
+  java -jar /usr/local/bin/jwk-gen.jar -t oct -s 256 | grep -v Full | jq -e ".k | length > 20" >/dev/null' ||
+  fail "7: jwk-gen.jar does not write a key with the image's java"
+# By their output: a nagios plugin answers --version with status 3 (UNKNOWN).
+docker exec "$run-app" bash -lc '/usr/lib/nagios/plugins/check_tcp --version | grep -q "^check_tcp v" &&
+  /usr/local/bin/check_by_ssh --version | grep -q "^check_by_ssh v"' ||
+  fail "7: the nagios plugins or check_by_ssh do not run in the image"
+pass "jwk-gen.jar, the nagios plugins and check_by_ssh run in the image"

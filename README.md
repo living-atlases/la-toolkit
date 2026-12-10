@@ -273,7 +273,7 @@ The image builds the web frontend and the MCP server from the checkout, and clon
 backend at `BACKEND_REF` (master by default):
 
 ```bash
-docker build . -f ./docker/u22/Dockerfile -t la-toolkit/u22
+docker build . -f ./docker/u22/Dockerfile -t la-toolkit/local   # Ubuntu 24.04; the directory keeps its old name
 docker build . -f ./docker/u22/Dockerfile --target web-test   # analyze + flutter test
 docker build . -f ./docker/u22/Dockerfile --target mcp-test   # core + MCP suites
 ```
