@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 pass() { printf '[PASS] %s\n' "$*"; }
 fail() { printf '[FAIL] %s\n' "$*" >&2; exit 1; }
 
-df=docker/u22/Dockerfile
+df=docker/image/Dockerfile
 # The suite is the base image's own codename, so a new base cannot keep the old suite.
 grep -q 'download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable' "$df" ||
   fail "1: no Docker apt repo for the suite of the base image"

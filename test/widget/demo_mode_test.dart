@@ -13,7 +13,7 @@ import 'package:redux/redux.dart';
 import 'pump_app.dart';
 
 /// The backend-less demo published at toolkit-demo.l-a.site (the demo target of
-/// docker/u22/Dockerfile, published by docker/ci/publish-demo.sh).
+/// docker/image/Dockerfile, published by docker/ci/publish-demo.sh).
 void main() {
   group('demo env files', () {
     Map<String, String> envOf(String path) {
@@ -23,7 +23,7 @@ void main() {
     }
 
     test('the demo build ships an env with DEMO=true', () {
-      final String dockerfile = File('docker/u22/Dockerfile').readAsStringSync();
+      final String dockerfile = File('docker/image/Dockerfile').readAsStringSync();
       const String demoEnv = 'assets/env.production-demo.txt';
       expect(dockerfile, contains(demoEnv),
           reason: 'the demo target must copy a file that exists');

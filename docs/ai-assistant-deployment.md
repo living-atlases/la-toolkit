@@ -177,7 +177,7 @@ chroma run --path ./kb-data --port 8000
 # KB-data should be embedded in container at /home/ubuntu/kb-data
 # If not, build Dockerfile with KB included:
 docker build -t livingatlases/la-toolkit:latest \
-  -f docker/u22/Dockerfile .
+  -f docker/image/Dockerfile .
 
 docker-compose up -d --build
 ```
@@ -314,7 +314,7 @@ Each collection contains:
    # Include new KB-data in Dockerfile
    # Build new image
    docker build -t livingatlases/la-toolkit:v1.6.10 \
-     -f docker/u22/Dockerfile .
+     -f docker/image/Dockerfile .
    
    # Update docker-compose.yml
    # Restart services

@@ -32,7 +32,7 @@ pipeline {
         IMAGE = 'livingatlases/la-toolkit'
         DOCKER_REGISTRY_CREDS = 'docker-hub-la'
         GITHUB_RELEASE_CREDS = 'github-la-toolkit-release'
-        DOCKERFILE = 'docker/u22/Dockerfile'
+        DOCKERFILE = 'docker/image/Dockerfile'
         LOCAL_IMAGE = "la-toolkit-ci:${env.BUILD_NUMBER}"
     }
 

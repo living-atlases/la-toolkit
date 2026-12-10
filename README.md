@@ -273,9 +273,9 @@ The image builds the web frontend and the MCP server from the checkout, and clon
 backend at `BACKEND_REF` (master by default):
 
 ```bash
-docker build . -f ./docker/u22/Dockerfile -t la-toolkit/local   # Ubuntu 24.04; the directory keeps its old name
-docker build . -f ./docker/u22/Dockerfile --target web-test   # analyze + flutter test
-docker build . -f ./docker/u22/Dockerfile --target mcp-test   # core + MCP suites
+docker build . -f ./docker/image/Dockerfile -t la-toolkit/local
+docker build . -f ./docker/image/Dockerfile --target web-test   # analyze + flutter test
+docker build . -f ./docker/image/Dockerfile --target mcp-test   # core + MCP suites
 ```
 
 Jenkins builds and publishes it (`Jenkinsfile`): every push to master becomes

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks docker/u22/apt-gbif-es.asc, the key of the apt.gbif.es repository:
+# Checks docker/image/apt-gbif-es.asc, the key of the apt.gbif.es repository:
 #   1. it is the key the Dockerfile expects, by fingerprint;
 #   2. the Dockerfile trusts it for that repository only (signed-by, no apt-key);
 #   3. it does sign what apt.gbif.es serves today (skipped when offline).
@@ -7,8 +7,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-key=docker/u22/apt-gbif-es.asc
-dockerfile=docker/u22/Dockerfile
+key=docker/image/apt-gbif-es.asc
+dockerfile=docker/image/Dockerfile
 pass() { printf '[PASS] %s\n' "$*"; }
 fail() { printf '[FAIL] %s\n' "$*" >&2; exit 1; }
 

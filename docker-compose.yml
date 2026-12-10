@@ -185,7 +185,7 @@ services:
       - "${DOCKER_GID:-999}"
     build:
       context: .
-      dockerfile: docker/u22/Dockerfile
+      dockerfile: docker/image/Dockerfile
     ports:
       - "20010:2010"
       - "20011-20100:20011-20100"

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Publishes the backend-less demo built by the `demo` target of
-# docker/u22/Dockerfile to toolkit-demo.l-a.site, then checks that the site
+# docker/image/Dockerfile to toolkit-demo.l-a.site, then checks that the site
 # serves that version with the demo env.
-#   docker build --target demo --output type=local,dest=build/demo -f docker/u22/Dockerfile .
+#   docker build --target demo --output type=local,dest=build/demo -f docker/image/Dockerfile .
 #   docker/ci/publish-demo.sh build/demo
 # DEMO_DEST and DEMO_URL point it somewhere else (tests).
 set -euo pipefail

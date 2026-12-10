@@ -96,7 +96,7 @@ generate() {
       yo living-atlas --replay-dont-ask --force >/tmp/smoke-gen.log 2>&1 &&
       ls ./*-inventories/*-inventory.ini >/dev/null'
 }
-dockerfile="${DOCKERFILE:-docker/u22/Dockerfile}"
+dockerfile="${DOCKERFILE:-docker/image/Dockerfile}"
 pinned="$(sed -n 's/.*npm install -g generator-living-atlas@\([0-9][0-9.]*\).*/\1/p' "$dockerfile" | head -1)"
 [ -n "$pinned" ] || fail "5: $dockerfile does not pin a generator-living-atlas release"
 shipped="$(generator_version)"

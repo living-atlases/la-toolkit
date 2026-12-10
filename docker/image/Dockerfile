@@ -36,7 +36,7 @@ RUN flutter build web --no-tree-shake-icons --release --source-maps
 FROM web AS web-test
 COPY test test
 # demo_mode_test checks that the demo target below swaps in the demo env.
-COPY docker/u22/Dockerfile docker/u22/Dockerfile
+COPY docker/image/Dockerfile docker/image/Dockerfile
 RUN flutter analyze && flutter test
 
 # The backend-less demo (toolkit-demo.l-a.site): the same web build with the
@@ -52,10 +52,9 @@ RUN cp assets/env.production-demo.txt build/web/assets/env.production.txt && \
 FROM scratch AS demo
 COPY --from=demo-build /src/build/web/ /
 
-# The directory keeps its old name (u22): the Jenkins job, the compose file and
-# the docs point at it. The base is the Ubuntu LTS whose Python the Ansible of
-# ala-install supports: ansible-core 2.17 supports Python 3.10 to 3.12, and
-# 24.04 has 3.12 (26.04 has 3.14).
+# The base is the Ubuntu LTS whose Python the Ansible of ala-install supports:
+# ansible-core 2.17 supports Python 3.10 to 3.12, and 24.04 has 3.12 (26.04
+# has 3.14). The directory is named after what it builds, not after the base.
 FROM ubuntu:24.04
 
 # Install some dependencies via APT. ca-certificates is listed so that a rebuild
@@ -211,7 +210,7 @@ RUN su - ubuntu -c 'git clone --recurse-submodules https://github.com/living-atl
 # apt.gbif.es, where the backend reads the la-pipelines releases (apt-cache
 # madison). Its key signs that repository only: apt-key made it trusted for
 # every repository, Ubuntu's included.
-COPY docker/u22/apt-gbif-es.asc /etc/apt/keyrings/apt-gbif-es.asc
+COPY docker/image/apt-gbif-es.asc /etc/apt/keyrings/apt-gbif-es.asc
 RUN gpg --show-keys --with-colons /etc/apt/keyrings/apt-gbif-es.asc | \
           grep -q '^fpr:::::::::A04AE8DD5C8EEB896B0E004AF697D8D2ADB9E24A:' && \
         echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/apt-gbif-es.asc] https://apt.gbif.es/ bionic main" > /etc/apt/sources.list.d/ala.list
@@ -303,7 +302,7 @@ RUN echo "apt refresh: ${APT_REFRESH}" && \
 
 # No trust store in the image may keep a distrusted root (system bundle, Java
 # cacerts, certifi, Node).
-COPY docker/u22/ca-distrust-check.sh /usr/local/bin/ca-distrust-check
+COPY docker/image/ca-distrust-check.sh /usr/local/bin/ca-distrust-check
 RUN /usr/local/bin/ca-distrust-check
 
 # libbrotli1 with the Broccoli2Shell fix (CVE-2026-111497, USN-8956-1): 1.8.2
