@@ -136,7 +136,7 @@ docker exec "$run-app" bash -lc 'ansible-playbook --version' >"/tmp/$run-ansible
   { cat "/tmp/$run-ansible.txt" >&2; fail "7: ansible-playbook does not run in the image"; }
 grep -q "core $core\]" "/tmp/$run-ansible.txt" ||
   { cat "/tmp/$run-ansible.txt" >&2; fail "7: the image's ansible-core is not $core, as $dockerfile pins"; }
-# ansible-core 2.17 runs on Python 3.10 to 3.12 (its package metadata).
+# ansible-core 2.17 supports Python 3.10 to 3.12 (its package metadata).
 grep -q -E 'python version = 3\.1[0-2]\.' "/tmp/$run-ansible.txt" ||
   { cat "/tmp/$run-ansible.txt" >&2; fail "7: ansible-core $core runs on a Python it does not support"; }
 rm -f "/tmp/$run-ansible.txt"

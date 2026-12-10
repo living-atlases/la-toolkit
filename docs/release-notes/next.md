@@ -29,7 +29,7 @@ The image ships generator-living-atlas 1.10.0, which leaves behind the security 
 
 ## The image
 
-The image is built on Ubuntu 24.04 (it was 22.04), with Python 3.12 under the Ansible that ala-install supports (ansible-core 2.17.3, which does not run on the Python 3.14 of Ubuntu 26.04). Python 2 and the SSH server leave the image: nothing in it used them. Every build applies Ubuntu's security updates and fails if one is still pending, what the image downloads is checked against a fingerprint or a checksum, and the build also checks that Ansible plays with the image's configuration. The `ubuntu` user keeps its uid, so the volumes of an earlier image work as they are.
+The image is built on Ubuntu 24.04 (it was 22.04), with Python 3.12 under the Ansible that ala-install supports (ansible-core 2.17.3, which does not support the Python 3.14 of Ubuntu 26.04). Python 2 and the SSH server leave the image: nothing in it used them. Every build applies Ubuntu's security updates and fails if one is still pending, what the image downloads is checked against a fingerprint or a checksum, and the build also checks that Ansible plays with the image's configuration. The `ubuntu` user keeps its uid, so the volumes of an earlier image work as they are.
 
 The backend's dependencies were updated: it no longer builds its assets with grunt (it serves `assets/` as it is), it talks to MongoDB with the 7 driver, and the libraries it does not use are gone. assh, the SSH wrapper every deploy goes through, is 2.17.4.
 

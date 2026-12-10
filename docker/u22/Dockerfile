@@ -54,7 +54,7 @@ COPY --from=demo-build /src/build/web/ /
 
 # The directory keeps its old name (u22): the Jenkins job, the compose file and
 # the docs point at it. The base is the Ubuntu LTS whose Python the Ansible of
-# ala-install supports: ansible-core 2.17 runs on Python 3.10 to 3.12, and
+# ala-install supports: ansible-core 2.17 supports Python 3.10 to 3.12, and
 # 24.04 has 3.12 (26.04 has 3.14).
 FROM ubuntu:24.04
 
