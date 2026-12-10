@@ -19,7 +19,7 @@ An AI agent can now change through the MCP what used to need the Tune page, bioc
 
 ## docker-compose
 
-- **biocollect, ecodata and pdfgen** can be placed on docker-compose hosts, with la-docker-compose 1.13.1 or later. They default to the versions that have an image: biocollect 8.4, ecodata 5.9.2 and pdfgen 1.3. The lint asks for ecodata and pdfgen on the same compose server as biocollect, which reaches them inside that server, and keeps ecodata-reporting on a VM. Enabling events no longer enables ecodata-reporting.
+- **biocollect, ecodata and pdfgen** can be placed on docker-compose hosts, with la-docker-compose 1.13.1 or later and generator-living-atlas 1.9.18 or later (it gives a portal that turns biocollect on its biocollect and ecodata OIDC clients). They default to the versions that have an image: biocollect 8.4, ecodata 5.9.2 and pdfgen 1.3. The lint asks for ecodata and pdfgen on the same compose server as biocollect, which reaches them inside that server, and keeps ecodata-reporting on a VM. Enabling events no longer enables ecodata-reporting.
 - **The dashboard** can be placed on a docker-compose host, with la-docker-compose 1.15.0 or later. Only dashboard 2.3 and later have an image: the lint sends older versions to 2.6.
 - **Data hubs.** A compose host that only carries a hub counts as a compose host: the docker leg of a deploy used to refuse it. A hub placed on its VM and on a compose host at the same time, to try it there, deploys from the compose host: its inventory used to stop parsing.
 
