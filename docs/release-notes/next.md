@@ -25,7 +25,7 @@ An AI agent can now change through the MCP what used to need the Tune page, bioc
 
 ## generator-living-atlas 1.10.0
 
-generator-living-atlas 1.10.0 leaves behind the security advisories of simple-git, cross-spawn and brace-expansion. The inventories it writes do not change. It needs Node.js 22.18 or later, which the toolkit image has since 1.8.0, and the image build now checks that both the generator it ships and the newest one write the inventories of a portal. A toolkit 1.7.1 or older runs Node.js 20: there generator 1.10.0 stops and says so, and 1.9.18 is the last release to select.
+The image ships generator-living-atlas 1.10.0, which leaves behind the security advisories of simple-git, cross-spawn and brace-expansion. The inventories it writes do not change. The image used to install whatever release was the newest when its layer was built, and was still on 1.9.17; the release is now pinned, and the image build fails unless the image ships it and both it and the newest release write the inventories of a portal. 1.10.0 needs Node.js 22.18 or later, which the toolkit image has since 1.8.0. A toolkit 1.7.1 or older runs Node.js 20: there generator 1.10.0 stops and says so, and 1.9.18 is the last release to select.
 
 ## Branding
 
