@@ -7,3 +7,4 @@ releases
 *.tgz
 **/.dart_tool
 packages/la_toolkit_mcp/la_toolkit_mcp
+trivy-report

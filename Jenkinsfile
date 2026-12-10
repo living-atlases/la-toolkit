@@ -140,6 +140,30 @@ pipeline {
             }
         }
 
+        stage('Scan') {
+            when {
+                expression { !params.PROMOTE_VERSION }
+            }
+            steps {
+                script {
+                    // Known vulnerabilities that can be fixed today (docker/ci/trivy-scan.sh).
+                    // A release must have none, or say in docker/ci/trivy-allow.json why one
+                    // does not apply; a master build says so (UNSTABLE) and still publishes
+                    // :dev. A scan that did not run counts as a finding. The report is
+                    // archived with the build, which needs a login to read.
+                    def rc = sh(returnStatus: true, script: 'docker/ci/trivy-scan.sh "$LOCAL_IMAGE" trivy-report')
+                    archiveArtifacts artifacts: 'trivy-report/**', allowEmptyArchive: true
+                    if (rc != 0) {
+                        def what = rc == 3 ? 'the image has vulnerabilities that can be fixed' : 'the vulnerability scan did not run'
+                        if (env.RELEASE_TAG) {
+                            error("${what}: not releasing ${env.RELEASE_TAG}")
+                        }
+                        unstable(what)
+                    }
+                }
+            }
+        }
+
         stage('Push') {
             when {
                 expression { params.PUSH && !params.PROMOTE_VERSION }

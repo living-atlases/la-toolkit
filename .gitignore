@@ -55,3 +55,6 @@ TODO.org_archive
 /graphify-out/
 *.tgz
 *.orig
+
+# The vulnerability report of a CI build (docker/ci/trivy-scan.sh)
+trivy-report/

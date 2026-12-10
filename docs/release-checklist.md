@@ -13,7 +13,7 @@ of `docker/image/Dockerfile`), builds the image with the frontend and the MCP se
 the checkout and the backend from its own repo, and then `docker/ci/smoke.sh`: the
 backend suite inside the image, a cold start on an empty `mongo:8` initialised as
 `docker-compose.yml` does, the version the backend reports, the docker client of the fast
-deploy, an MCP `initialize`, and generator-living-atlas (the release the Dockerfile pins, which the image has to ship, and the newest one) writing the inventories of a one host portal with the image's node and yo, and no security update of Ubuntu pending in the image. Nothing is pushed unless all of it passes, and the tags of
+deploy, an MCP `initialize`, and generator-living-atlas (the release the Dockerfile pins, which the image has to ship, and the newest one) writing the inventories of a one host portal with the image's node and yo, and no security update of Ubuntu pending in the image. Then `docker/ci/trivy-scan.sh` scans the image for known vulnerabilities: a build of a tag stops if the image has a HIGH or CRITICAL one with a fix published that `docker/ci/trivy-allow.json` does not explain away, and a build of master is marked unstable and still publishes `:dev`. The report is archived with the build. Nothing is pushed unless all of it passes, and the tags of
 one build are checked to be the same digest. A release build then creates the GitHub
 release and publishes the backend-less demo at toolkit-demo.l-a.site (the `demo` target
 of the Dockerfile, `docker/ci/publish-demo.sh`), checking the version the site serves.
