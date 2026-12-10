@@ -6,7 +6,10 @@
 #   2. docker-compose.yml's checks of the fast deploy's docker client;
 #   3. a cold start on an empty mongo:8 initialised by mongo-init.sh, as in
 #      docker-compose.yml: the backend answers and reports EXPECTED_VERSION;
-#   4. the image's docker client and the MCP server answer.
+#   4. the image's docker client and the MCP server answer;
+#   5. the image's node and yo run generator-living-atlas: the release the image
+#      ships and the newest one, installed as the backend installs the release a
+#      project selects, both write the inventories of a one host portal.
 # Usage: docker/ci/smoke.sh IMAGE EXPECTED_VERSION
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -76,3 +79,29 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol
   timeout 30 docker exec -i "$run-app" la_toolkit_mcp --backend http://localhost:2010 2>/dev/null |
   grep -q '"serverInfo":{"name":"la-toolkit"' || fail "4: la_toolkit_mcp did not answer initialize"
 pass "la_toolkit_mcp answers an MCP initialize"
+
+# 5. The generator, with the image's node and yo.
+fixture=packages/la_toolkit_core/test/fixtures/la-docker-compose-1host.yo-rc.json
+generator_version() {
+  docker exec "$run-app" bash -lc 'npm ls -g --depth=0 2>/dev/null | sed -n "s/.*generator-living-atlas@//p"'
+}
+generate() {
+  docker exec -i "$run-app" bash -lc 'rm -rf /tmp/smoke-gen && mkdir /tmp/smoke-gen && cat >/tmp/smoke-gen/.yo-rc.json' <"$fixture" &&
+    docker exec "$run-app" bash -lc 'cd /tmp/smoke-gen &&
+      yo living-atlas --replay-dont-ask --force >/tmp/smoke-gen.log 2>&1 &&
+      ls ./*-inventories/*-inventory.ini >/dev/null'
+}
+generate || {
+  docker exec "$run-app" tail -20 /tmp/smoke-gen.log >&2
+  fail "5: the generator the image ships ($(generator_version)) does not run"
+}
+pass "the generator the image ships ($(generator_version)) writes inventories"
+docker exec "$run-app" bash -lc 'npm install -g generator-living-atlas@latest >/tmp/smoke-gen-install.log 2>&1' || {
+  docker exec "$run-app" tail -20 /tmp/smoke-gen-install.log >&2
+  fail "5: npm cannot install the newest generator-living-atlas in the image"
+}
+generate || {
+  docker exec "$run-app" tail -20 /tmp/smoke-gen.log >&2
+  fail "5: the newest generator-living-atlas ($(generator_version)) does not run with the image's node and yo"
+}
+pass "the newest generator-living-atlas ($(generator_version)) writes inventories"
