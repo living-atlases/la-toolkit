@@ -61,6 +61,8 @@ fi
 
 image="$1"
 out="$2"
+# A report left by an earlier build is not this build's.
+rm -rf "$out"
 mkdir -p "$out" "$TRIVY_CACHE_DIR"
 out="$(cd "$out" && pwd)"
 # As the user of the build, so the report and the cache are not root's, with the

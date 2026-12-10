@@ -182,7 +182,10 @@ RUN su - ubuntu -c 'cd /home/ubuntu/base-branding && git submodule update --init
 # and outside /home/ubuntu/.npm-packages: docker-compose.yml keeps that directory
 # in a volume, so what is installed there stays at the release of the first
 # image an installation ran. The image owns its tools; the volume keeps the
-# generator-living-atlas releases the projects select.
+# generator-living-atlas releases the projects select. /usr/bin comes before
+# that directory on the PATH, so the copies an older image left in the volume
+# are not the ones that run; they stay there because an older image, if an
+# installation goes back to it, has no other yo or forever.
 RUN npm install -g yo@8.1.0 forever@4.0.3 && npm cache clean --force
 
 # The generator, in the prefix of the ubuntu user (the volume above).
@@ -256,7 +259,10 @@ RUN sudo -u ubuntu -H git clone --depth 1 --branch "${BACKEND_REF}" \
           test "$(sudo -u ubuntu git -C /home/ubuntu/la-toolkit rev-parse HEAD)" = "${BACKEND_SHA}" || \
             { echo "backend ${BACKEND_REF} is not at ${BACKEND_SHA}" >&2; exit 1; }; \
         fi
-RUN su - ubuntu -c 'cd /home/ubuntu/la-toolkit && npm install'
+# What the backend runs with, from its lockfile. Its test and lint tools are not
+# part of the image: docker/ci/smoke.sh installs them in the throwaway container
+# where it runs the suite.
+RUN su - ubuntu -c 'cd /home/ubuntu/la-toolkit && npm ci --omit=dev'
 
 # la-toolkit frontend
 COPY --from=web /src/build/web/ /home/ubuntu/la-toolkit/assets/

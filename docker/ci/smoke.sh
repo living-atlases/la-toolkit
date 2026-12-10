@@ -2,7 +2,8 @@
 # Checks a built la-toolkit image before it is pushed (Jenkinsfile), the way a
 # first-time installer meets it:
 #   1. the backend suite, inside the image (it has ttyd and assh), against a
-#      throwaway mongo;
+#      throwaway mongo, with the test tools the image does not ship installed
+#      in that container;
 #   2. docker-compose.yml's checks of the fast deploy's docker client;
 #   3. a cold start on an empty mongo:8 initialised by mongo-init.sh, as in
 #      docker-compose.yml: the backend answers and reports EXPECTED_VERSION;
@@ -17,8 +18,8 @@
 #      callbacks; the CAS keys, which need no JVM; the nagios plugins and
 #      check_by_ssh;
 #   8. the tools the image owns (yo, forever, npm) are the releases the
-#      Dockerfile pins and live outside the volume of the ubuntu user's npm
-#      prefix; launch.sh removes the copies an older image left there.
+#      Dockerfile pins and run from /usr, outside the volume of the ubuntu
+#      user's npm prefix, which in a new installation holds only the generator.
 # Usage: docker/ci/smoke.sh IMAGE EXPECTED_VERSION
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -43,7 +44,7 @@ docker run -d --name "$run-testdb" --network "$net" "$mongo_image" >/dev/null
 # LA_TOOLKIT_TEST_PRECMD='': ttyd runs here directly, not in a la-toolkit container.
 docker run --rm --network "$net" -e DATABASE_URL="mongodb://$run-testdb:27017/la_toolkit_test" \
   -e LA_TOOLKIT_TEST_PRECMD= --entrypoint /bin/bash "$image" \
-  -lc 'cd /home/ubuntu/la-toolkit && npx ava --timeout=2m' ||
+  -lc 'cd /home/ubuntu/la-toolkit && npm ci >/tmp/npm-ci.log 2>&1 && npx ava --timeout=2m' ||
   fail "1: the backend suite fails in the image"
 pass "the backend suite passes in the image"
 

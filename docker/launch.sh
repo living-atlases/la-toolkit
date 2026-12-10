@@ -37,20 +37,6 @@ do
     fi
 done
 
-# yo and forever come with the image, in /usr, and the image has no sails or
-# migrate-mongo commands: the backend brings its own. An
-# installation that upgrades keeps the copies of its first image in the volume of
-# /home/ubuntu/.npm-packages, where nothing would ever update them. Remove them;
-# the generator-living-atlas the projects selected stays. No network needed.
-for PKG in yo forever sails migrate-mongo
-do
-    if [[ -d "$NPM_PACKAGES/lib/node_modules/$PKG" ]]
-    then
-        echo "Removing $PKG from $NPM_PACKAGES: the image ships its own"
-        npm uninstall -g "$PKG" >/dev/null 2>&1 || echo "WARNING: could not remove $PKG from $NPM_PACKAGES"
-    fi
-done
-
 # Wait til mongo is up (with timeout)
 MAX_RETRIES=20
 RETRY_COUNT=0
