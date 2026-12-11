@@ -1,6 +1,8 @@
 // A terminal of the toolkit as the browser opens it: a websocket to ttyd.
-// Usage: node ttyd-client.js PORT EXPECT_REGEX [TEXT_TO_TYPE] [TIMEOUT_S]
-// Connects to ttyd on localhost:PORT, optionally types TEXT_TO_TYPE and a
+// Usage: node ttyd-client.js TERMINAL EXPECT_REGEX [TEXT_TO_TYPE] [TIMEOUT_S]
+// TERMINAL is a ttyd port on localhost, or the websocket address of a terminal
+// (ws://localhost:2010/ttyd2011/ws, through the backend). It connects,
+// optionally types TEXT_TO_TYPE and a
 // newline, and exits 0 as soon as the terminal shows something matching
 // EXPECT_REGEX, or 1 with what it showed when the time runs out.
 // It runs with the backend's own ws module (NODE_PATH), inside the image.
@@ -9,16 +11,16 @@ const WebSocket = require('ws');
 // Run as a file, argv[1] is the script; run with node -e (as the scripts here
 // do, since it is not in the image), the arguments start at argv[1].
 const first = (process.argv[1] || '').endsWith('.js') ? 2 : 1;
-const [port, expect, type, timeoutS = '60'] = process.argv.slice(first);
+const [terminal, expect, type, timeoutS = '60'] = process.argv.slice(first);
 const re = new RegExp(expect);
-const url = `ws://localhost:${port}/ws`;
+const url = /^\d+$/.test(terminal) ? `ws://localhost:${terminal}/ws` : terminal;
 let seen = '';
 
 // ttyd 1.6: the subprotocol is "tty"; the first message is the auth token and
 // the size as JSON; then '0' + text is input from the client and output from
 // the server ('1' and '2' are the window title and the preferences).
 // --check-origin: the Origin has to match the Host.
-const ws = new WebSocket(url, ['tty'], {origin: `http://localhost:${port}`});
+const ws = new WebSocket(url, ['tty'], {origin: new URL(url).origin.replace(/^ws/, 'http')});
 
 const done = (code, msg) => {
   if (msg) {

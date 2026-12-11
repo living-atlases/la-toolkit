@@ -235,10 +235,15 @@ class TermDialog {
     return res ?? false;
   }
 
+  /// A terminal through the backend's own address (`/ttyd<port>/`, which the
+  /// backend passes to ttyd), or, with TERM_PROXY=false, on a port of its own.
   static String getInitialUrl(int port) =>
-      (dotenv.env['TERM_PROXY'] ?? 'false').parseBool()
-      ? '${AppUtils.scheme}://${dotenv.env['BACKEND']!.split(":")[0]}/ttyd$port'
-      : '${AppUtils.scheme}://${dotenv.env['BACKEND']!.split(":")[0]}:$port/';
+      termUrl(port, dotenv.env['BACKEND']!, (dotenv.env['TERM_PROXY'] ?? 'true').parseBool());
+
+  @visibleForTesting
+  static String termUrl(int port, String backend, bool proxy) => proxy
+      ? '${AppUtils.scheme}://$backend/ttyd$port/'
+      : '${AppUtils.scheme}://${backend.split(":")[0]}:$port/';
 
   static Widget termArea(int port, bool notify) {
     return InteractiveViewer(

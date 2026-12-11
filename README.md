@@ -81,11 +81,10 @@ see [Upgrade the toolkit](#upgrade-the-toolkit).
 You can run the toolkit on another server and forward its ports over ssh:
 
 ```bash
-ssh -L 2010:127.0.0.1:2010 -L 2011:127.0.0.1:2011 -L 2012:127.0.0.1:2012 yourUser@yourRemoteServer -N -f
+ssh -L 2010:127.0.0.1:2010 yourUser@yourRemoteServer -N -f
 ```
 
-Port 2010 is the interface; the deploy terminals use the range 2011-2100, so with
-several concurrent users you'll [need more forwarded ports](https://unix.stackexchange.com/a/589259).
+Then open http://localhost:2010. Port 2010 is all there is: the interface, the API and the deploy terminals, which the backend passes to ttyd inside the container. docker-compose.yml publishes it on 127.0.0.1 only. For a team, put a proxy with TLS and a login in front of it instead (see `apache-vhost-sample.conf`); the toolkit has no login of its own.
 
 ## Using the toolkit
 

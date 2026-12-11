@@ -9,7 +9,8 @@
 #      configuration written);
 #   4. a deploy of that portal in Ansible's check mode: it must reach the
 #      server, end with a recap and record its exit code;
-#   5. the terminals open over a websocket, as the browser opens them: the
+#   5. the terminals open over a websocket through port 2010, as the browser
+#      opens them, and ttyd answers nowhere else: the
 #      deploy's, until the recap; an ssh one to the server, which answers
 #      hostname; and a bash one.
 # Tasks that fail in check mode on a bare server (they need what an earlier
@@ -65,10 +66,13 @@ mcp() {
   jq -c 'select(.id == 2 or .error != null)' "$out" | head -1
   rm -f "$out"
 }
-# A terminal: PORT REGEX [TEXT] [TIMEOUT_S], see docker/ci/ttyd-client.js.
+# A terminal as the browser opens it, through the backend's port:
+# PORT REGEX [TEXT] [TIMEOUT_S], see docker/ci/ttyd-client.js.
 term() {
+  local port="$1"
+  shift
   docker exec -e NODE_PATH=/home/ubuntu/la-toolkit/node_modules "$run-app" \
-    node -e "$ttyd_client" -- "$@"
+    node -e "$ttyd_client" -- "ws://localhost:2010/ttyd$port/ws" "$@"
 }
 
 docker network create "$net" >/dev/null
@@ -132,7 +136,17 @@ grep -q -- '--nodryrun --check' <<<"$raw" || fail "4: the backend did not run a 
 port="$(jq -r .port <<<"$started")"
 info "deploy: $raw"
 
-# 5a. Its terminal, until the recap.
+# 5a. Its terminal: its page through the backend's port, ttyd itself on the
+# loopback only (the server, on the same network, cannot reach it, but it
+# reaches the backend), and its output until the recap.
+docker exec "$run-app" curl -fsS "http://localhost:2010/ttyd$port/" | grep -qi '<html' ||
+  fail "5: the backend does not serve the deploy's terminal at /ttyd$port/"
+app_ip="$(docker inspect -f "{{(index .NetworkSettings.Networks \"$net\").IPAddress}}" "$run-app")"
+docker exec "$run-server" python3 -c "import socket; socket.create_connection(('$app_ip', 2010), 5)" ||
+  fail "5: the server cannot reach the backend's port, so the next check proves nothing"
+! docker exec "$run-server" python3 -c "import socket; socket.create_connection(('$app_ip', $port), 5)" 2>/dev/null ||
+  fail "5: ttyd answers on port $port from outside the container"
+pass "the terminal is served through port 2010; ttyd listens on the container's loopback only"
 term "$port" 'PLAY RECAP' '' 3600 >/dev/null || fail "5: the deploy's terminal (port $port) never showed the recap"
 pass "the deploy's terminal followed the run until its recap"
 api term-close "{\"port\":$port,\"pid\":$(jq -r .ttydPid <<<"$started")}" >/dev/null || true

@@ -13,12 +13,15 @@ services:
     # commented volume below). Without that socket this does nothing.
     group_add:
       - "${DOCKER_GID:-999}"
+    # One port: the interface, the API and the terminals (/ttyd<port>/, which
+    # the backend passes to ttyd inside the container). It listens on this
+    # machine only. To use a toolkit on another machine, either open an ssh
+    # tunnel from yours (ssh -L 2010:localhost:2010 that-machine, then
+    # http://localhost:2010), or put a proxy with TLS and a login in front of
+    # this port (see apache-vhost-sample.conf). The toolkit has no login of its
+    # own: never publish this port on a public interface without one.
     ports:
-      - "2010:2010"
-      - "2011-2100:2011-2100"
-      # Internal an external ports should match in the previous range.
-      # So don't do these kind of redirections:
-      # - "3011-3100:2011-2100"
+      - "127.0.0.1:2010:2010"
     depends_on:
       mongo:
         condition: service_healthy
@@ -34,32 +37,14 @@ services:
       # TOOLKIT_KB_URL: "https://kb.example.org"
       # TOOLKIT_SENTRY_DSN: "SOME_DSN"
       #
-      # Advanced optional URLs (useful to enable https and use a proxy)
-      # TOOLKIT_PUBLIC_URL: "localhost:2010" or "toolkit.example.com"
-      # TOOLKIT_HTTPS: "false"
-      # TOOLKIT_TERM_PROXY: "false"
-      # In a simple desktop deployment, the toolkit uses localhost to connect to
-      # the backend and later opens other ports to show the terminal or SSH into
-      # servers, etc.
-      # However, in an public server deployment, a different schema is needed.
-      # Instead of connecting to localhost:SOMEPORT via websocket, we connect to
-      # la-toolkit.l-a.site/ttySOMEPORT, or similar and the proxy configuration
-      # redirects to the internal server:SOMEPORT.
-      # The TOOLKIT_TERM_PROXY flag allows the terminal to use the localhost
-      # schema if false or the proxy schema if true.
-      #
-      # In other words, if you are using the toolkit in a desktop, you don't
-      # need to configure nothing, but if you are trying to connect to a toolkit
-      # in an internal network without proxy configuration, SSL configuration, etc.
-      # configure it as follows:
-      # TOOLKIT_PUBLIC_URL: "10.1.2.3:2010"
-      # TOOLKIT_HTTPS: "false"
-      # TOOLKIT_TERM_PROXY: "false"
-      #
-      # But if you run the toolkit under a proxy, configure it instead as follows:
-      # TOOLKIT_PUBLIC_URL: "toolkit.l-a.site"
+      # Behind a proxy, the address the browser uses, so the interface finds
+      # the backend there and the backend accepts that origin:
+      # TOOLKIT_PUBLIC_URL: "toolkit.example.org"
       # TOOLKIT_HTTPS: "true"
-      # TOOLKIT_TERM_PROXY: "true"
+      # Other browser origins to accept, comma separated (rarely needed):
+      # TOOLKIT_EXTRA_ORIGINS: "http://localhost:8080"
+      # The terminals go through port 2010 too; inside the container ttyd
+      # listens on the loopback only.
       #
       # see: apache-vhost-sample.conf for a sample apache vhost configuration
 
