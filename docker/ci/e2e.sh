@@ -99,9 +99,14 @@ docker exec "$run-app" cat /home/ubuntu/.ssh/e2e.pub |
   docker exec -i -u ubuntu "$run-server" sh -c 'cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys'
 pass "the toolkit made an ssh key, authorised on the server"
 
-# 3. The portal, made and prepared as an agent does.
+# 3. The portal, made and prepared as an agent does. The la-docker-compose
+# release is given, the newest tag by git: without it the MCP server asks
+# GitHub's API, which allows an address without a token 60 calls an hour.
+compose_release="$(git ls-remote --tags --refs https://github.com/living-atlases/la-docker-compose.git |
+  sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
+[ -n "$compose_release" ] || fail "3: no la-docker-compose release found"
 created="$(mcp la_create_project "{\"domain\":\"e2e.test\",\"name\":\"E2E Portal\",\"shortName\":\"E2E\",
-  \"hostName\":\"$server\",\"ip\":\"$server_ip\",\"sshKey\":\"e2e\",\"ssl\":false,\"save\":true,\"confirm\":true}")"
+  \"hostName\":\"$server\",\"ip\":\"$server_ip\",\"sshKey\":\"e2e\",\"ssl\":false,\"dockerComposeRelease\":\"$compose_release\",\"save\":true,\"confirm\":true}")"
 jq -e '.result and (.result.isError | not)' <<<"$created" >/dev/null ||
   fail "3: la_create_project: $(jq -r '.result.content[0].text // .error.message // "no answer"' <<<"$created")"
 project="$(docker exec "$run-app" curl -fsS http://localhost:2010/api/v1/get-conf |
