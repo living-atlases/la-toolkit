@@ -135,13 +135,12 @@ dependencies:
   pointer_interceptor: ^0.10.1+2
   timeline_tile: ^2.0.0
   toggle_switch: ^2.1.0
-  sails_io: ^0.0.2
   infinite_scroll_pagination: ^4.0.0
   rxdart: ^0.28.0
   web_socket_channel: ^3.0.1
   collection: ^1.17.1
   redux: ^5.0.0
-  socket_io_client: ^1.0.2
+  socket_io_client: ^3.1.6
   logging: ^1.2.0
   flutter_map_dragmarker: ^5.0.0
   sentry_flutter: ^8.9.0

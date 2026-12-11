@@ -5,13 +5,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:la_toolkit_core/models/la_project.dart';
 import 'package:redux/redux.dart';
-import 'package:sails_io/sails_io.dart';
 import 'package:socket_io_client/socket_io_client.dart' as socket_io_client;
 
 import '../models/app_state.dart';
 import '../models/presence_session.dart';
 import '../redux/app_actions.dart';
 import 'debounce.dart';
+import 'sails_socket.dart';
 import 'utils.dart';
 
 /// The websocket to the backend: project changes pushed by other sessions
@@ -21,7 +21,7 @@ class LiveSync {
 
   final Store<AppState> _store;
   final BeamerDelegate _router;
-  late final SailsIOClient _io;
+  late final SailsSocket _io;
   String? _announcedProject;
   String? _announcedMode;
 
@@ -29,22 +29,21 @@ class LiveSync {
       "${AppUtils.scheme}://${dotenv.env['BACKEND']}$path";
 
   void start() {
-    _io = SailsIOClient(
+    _io = SailsSocket(
       socket_io_client.io(
-        _url('?__sails_io_sdk_version=0.11.0'),
-        socket_io_client.OptionBuilder().setTransports(<String>[
-          'websocket',
-        ]).build(),
+        _url(''),
+        socket_io_client.OptionBuilder()
+            .setTransports(<String>['websocket'])
+            // Sails tells its own clients by this query.
+            .setQuery(<String, dynamic>{'__sails_io_sdk_version': '0.11.0'})
+            .build(),
       ),
     );
 
     // On every (re)connect: a socket loses its rooms when it drops (a
     // backend restart), and would stop hearing about changes.
     _io.socket.onConnect((_) {
-      _io.get(
-        url: _url('/api/v1/projects-subs'),
-        cb: (dynamic body, JWR jwrResponse) {},
-      );
+      _io.get(url: _url('/api/v1/projects-subs'));
       _announcedProject = null;
       _announcedMode = null;
       _announce(_store.state);
@@ -169,7 +168,6 @@ class LiveSync {
     _io.post(
       url: _url('/api/v1/presence'),
       data: <String, dynamic>{'projectId': projectId, 'mode': mode},
-      cb: (dynamic body, JWR jwrResponse) {},
     );
   }
 }
