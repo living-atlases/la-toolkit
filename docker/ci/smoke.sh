@@ -17,7 +17,7 @@
 #      pins, on a Python it supports, playing with the image's ansible.cfg and
 #      callbacks; the CAS keys, which need no JVM; the nagios plugins and
 #      check_by_ssh;
-#   8. the tools the image owns (yo, forever, npm) are the releases the
+#   8. the tools the image owns (yo, npm) are the releases the
 #      Dockerfile pins and run from /usr, outside the volume of the ubuntu
 #      user's npm prefix, which in a new installation holds only the generator.
 # Usage: docker/ci/smoke.sh IMAGE EXPECTED_VERSION
@@ -172,14 +172,21 @@ pass "the backend writes the CAS keys without a JVM; the nagios plugins and chec
 
 # 8. The tools the image owns.
 pin() { sed -n "s/^RUN npm install -g .*\\b$1@\\([0-9][0-9.]*\\).*/\\1/p" "$dockerfile" | head -1; }
-for tool in yo forever npm; do
+yo_pin="$(jq -r .dependencies.yo docker/image/yo/package.json)"
+for tool in yo npm; do
   want="$(pin "$tool")"
+  [ "$tool" != yo ] || want="$yo_pin"
   [ -n "$want" ] || fail "8: $dockerfile does not pin $tool"
   has="$(docker exec "$run-app" bash -lc "$tool --version 2>/dev/null | tail -1 | sed 's/^v//'")"
-  [ "$has" = "$want" ] || fail "8: the image runs $tool $has, $dockerfile pins $want"
+  [ "$has" = "$want" ] || fail "8: the image runs $tool $has, the image pins $want"
   where="$(docker exec "$run-app" bash -lc "command -v $tool")"
   [ "$where" = "/usr/bin/$tool" ] || fail "8: $tool runs from $where, not from /usr/bin"
 done
+# yo's overrides (docker/image/yo/package.json) are what the image installed.
+docker exec "$run-app" bash -c 'cd /opt/yo && npm ls --all --omit=dev >/dev/null 2>&1' ||
+  fail "8: /opt/yo does not match its lockfile"
+! docker exec "$run-app" bash -lc 'command -v forever' >/dev/null 2>&1 ||
+  fail "8: the image still has forever; launch.sh keeps the backend up itself"
 docker exec "$run-app" bash -lc 'ls "$NPM_PACKAGES/lib/node_modules"' >"/tmp/$run-prefix.txt"
 [ "$(cat "/tmp/$run-prefix.txt")" = generator-living-atlas ] || {
   cat "/tmp/$run-prefix.txt" >&2
@@ -187,4 +194,4 @@ docker exec "$run-app" bash -lc 'ls "$NPM_PACKAGES/lib/node_modules"' >"/tmp/$ru
   fail "8: the ubuntu user's npm prefix (a volume in docker-compose.yml) holds more than the generator"
 }
 rm -f "/tmp/$run-prefix.txt"
-pass "yo, forever and npm are the pinned releases, in /usr; the npm volume holds only the generator"
+pass "yo and npm are the pinned releases, in /usr; no forever; the npm volume holds only the generator"

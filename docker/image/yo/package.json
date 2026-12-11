@@ -1,0 +1,13 @@
+{
+  "name": "la-toolkit-yo",
+  "private": true,
+  "description": "yo as the image installs it: a package of its own, so that overrides can move dependencies with known vulnerabilities, which a global install cannot.",
+  "dependencies": {
+    "yo": "8.1.0"
+  },
+  "overrides": {
+    "tar": "^8.0.2",
+    "minimatch@3": "^3.1.4",
+    "locutus": "^3.0.14"
+  }
+}

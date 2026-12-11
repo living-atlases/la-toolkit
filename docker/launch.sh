@@ -128,6 +128,12 @@ echo "✓ MongoDB connection successful!"
 # the old migrations and stops at one that needs a lifted sails app. The second
 # run sees the ported history and applies only the new ones (service deploy types).
 cd /home/ubuntu/la-toolkit && { npm run migrate || npm run migrate; } || echo "WARNING: Migration failed. Proceeding to start app..."
-# log more in cause of startup issues adding --verbose
-# -w needs to increase file opened limits
-cd /home/ubuntu/la-toolkit && forever app.js --prod --port 2010
+# Keep the backend up. If node stops, it starts again here, inside the same
+# container: the deploys run detached in this container, so letting the
+# container stop with node would stop every deploy in progress with it.
+cd /home/ubuntu/la-toolkit
+while true; do
+    node app.js --prod --port 2010 && rc=0 || rc=$?
+    echo "The backend stopped (exit $rc); starting it again in 5 s"
+    sleep 5
+done

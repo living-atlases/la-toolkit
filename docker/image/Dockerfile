@@ -20,6 +20,19 @@ RUN dart pub get --enforce-lockfile && dart analyze && dart test
 WORKDIR /src/packages/la_toolkit_mcp
 RUN dart analyze && dart test
 
+# assh, built from the source of its v2.17.4 release with a current Go and newer
+# golang.org/x/crypto and x/text: the release binary was built with a Go whose
+# standard library, and with versions of those modules, have known
+# vulnerabilities. The tag is checked against its commit, the Go image by digest.
+FROM golang:1.27.3-bookworm@sha256:dc0963f32053e4bc451d24d87e3892d42d01021b61f093e98eb95c0352bb84b0 AS assh
+RUN git clone --depth 1 --branch v2.17.4 https://github.com/moul/assh.git /src && \
+        test "$(git -C /src rev-parse HEAD)" = 119d09543ebc2384540da09c4a50027fc1439be1
+WORKDIR /src
+RUN go get golang.org/x/crypto@v0.55.0 golang.org/x/text@v0.41.0 && go mod tidy && \
+        CGO_ENABLED=0 go build -trimpath -ldflags "-s -w \
+          -X 'moul.io/assh/v2/pkg/version.Version=v2.17.4' \
+          -X 'moul.io/assh/v2/pkg/version.VcsRef=119d095'" -o /assh .
+
 # The Flutter web frontend, served by the backend from its assets/ directory.
 FROM ghcr.io/cirruslabs/flutter:3.41.9 AS web
 WORKDIR /src
@@ -131,12 +144,8 @@ RUN mkdir -p /home/ubuntu/.ssh/assh.d && \
         chmod 0700 /home/ubuntu/.ssh/assh.d && \
         chown ubuntu:ubuntu -R /home/ubuntu/.ssh
 
-# assh install
-# The sha256 is the one of the release's assh_2.17.4_checksums.txt.
-RUN curl -fsSL -o /tmp/assh.tar.gz https://github.com/moul/assh/releases/download/v2.17.4/assh_2.17.4_linux_amd64.tar.gz && \
-        echo "1c98bebe05251724693d6ae7ec911f62e16c955cc09453b14c6c29601b1a372b  /tmp/assh.tar.gz" | sha256sum -c -
-RUN cd /tmp/ && tar xfvz assh.tar.gz assh && mv assh /usr/local/bin/ && rm assh.tar.gz
-RUN chown root:root /usr/local/bin/assh
+# assh, from its build stage above.
+COPY --from=assh /assh /usr/local/bin/assh
 RUN echo 'alias ssh="assh wrapper ssh --"' >> /home/ubuntu/.profile
 RUN echo 'alias ssh="assh wrapper ssh --"' >> /home/ubuntu/.bashrc
 
@@ -178,15 +187,18 @@ RUN echo "2021090201 (change this date to rebuild & repeat this and the followin
 RUN su - ubuntu -c 'git clone --depth 1 https://github.com/living-atlases/base-branding.git /home/ubuntu/base-branding'
 RUN su - ubuntu -c 'cd /home/ubuntu/base-branding && git submodule update --init --recursive'
 
-# yeoman and forever (launch.sh keeps the backend up with it), for every user
-# and outside /home/ubuntu/.npm-packages: docker-compose.yml keeps that directory
-# in a volume, so what is installed there stays at the release of the first
-# image an installation ran. The image owns its tools; the volume keeps the
-# generator-living-atlas releases the projects select. /usr/bin comes before
-# that directory on the PATH, so the copies an older image left in the volume
-# are not the ones that run; they stay there because an older image, if an
-# installation goes back to it, has no other yo or forever.
-RUN npm install -g yo@8.1.0 forever@4.0.3 && npm cache clean --force
+# yeoman, for every user and outside /home/ubuntu/.npm-packages:
+# docker-compose.yml keeps that directory in a volume, so what is installed there
+# stays at the release of the first image an installation ran. The image owns its
+# tools; the volume keeps the generator-living-atlas releases the projects select.
+# /usr/bin comes before that directory on the PATH, so the copies an older image
+# left in the volume are not the ones that run; they stay there because an older
+# image, if an installation goes back to it, has no other yo.
+# yo is a package of its own (docker/image/yo), with a lockfile: its overrides
+# move dependencies with known vulnerabilities, which a global install cannot.
+COPY docker/image/yo /opt/yo
+RUN cd /opt/yo && npm ci --omit=dev && npm cache clean --force && \
+        ln -s /opt/yo/node_modules/.bin/yo /usr/bin/yo
 
 # The generator, in the prefix of the ubuntu user (the volume above).
 RUN su - ubuntu -c 'mkdir -p "/home/ubuntu/.npm-packages/lib"'
