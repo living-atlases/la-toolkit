@@ -4,7 +4,7 @@ An AI agent can now change through the MCP what used to need the Tune page, bioc
 
 The toolkit now uses a single port, 2010: the interface, the API and the deploy terminals, which the backend passes to ttyd inside the container. `docker-compose.yml` publishes it on 127.0.0.1 only and no longer publishes 2011-2100.
 
-If you reach a toolkit on another machine, update its `docker-compose.yml` and either open an ssh tunnel (`ssh -L 2010:localhost:2010 that-machine`, then http://localhost:2010) or put a proxy with TLS and a login in front of port 2010. `apache-vhost-sample.conf` shows the whole proxy configuration, now one `ProxyPass` and one websocket rule instead of one block per terminal. Behind a proxy, set `TOOLKIT_PUBLIC_URL` (and `TOOLKIT_HTTPS`): the API and its live updates only accept the toolkit's own address, localhost:2010 and any you list in `TOOLKIT_EXTRA_ORIGINS`.
+If you reach a toolkit on another machine, update its `docker-compose.yml` and either open an ssh tunnel (`ssh -L 2010:localhost:2010 that-machine`, then http://localhost:2010) or put a proxy with TLS and a login in front of port 2010. `apache-vhost-sample.conf` shows the whole proxy configuration, now one `ProxyPass` and one websocket rule instead of one block per terminal, and the new `nginx-vhost-sample.conf` does the same for nginx. Behind a proxy, set `TOOLKIT_PUBLIC_URL` (and `TOOLKIT_HTTPS`): the API and its live updates only accept the toolkit's own address, localhost:2010 and any you list in `TOOLKIT_EXTRA_ORIGINS`.
 
 ## Deploys
 
