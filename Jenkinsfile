@@ -140,6 +140,20 @@ pipeline {
             }
         }
 
+        stage('E2E') {
+            when {
+                expression { !params.PROMOTE_VERSION }
+            }
+            options {
+                timeout(time: 90, unit: 'MINUTES')
+            }
+            steps {
+                // A portal on a throwaway server, deployed in Ansible's check mode, and the
+                // terminals the UI opens (docker/ci/e2e.sh). No server changes.
+                sh 'docker/ci/test-ttyd-client.sh "$LOCAL_IMAGE" && docker/ci/e2e.sh "$LOCAL_IMAGE"'
+            }
+        }
+
         stage('Scan') {
             when {
                 expression { !params.PROMOTE_VERSION }
