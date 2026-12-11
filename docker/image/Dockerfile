@@ -183,7 +183,7 @@ WORKDIR /home/ubuntu/ansible
 # base-branding
 RUN mkdir -p /home/ubuntu/base-branding
 RUN chown -R ubuntu:ubuntu /home/ubuntu/base-branding
-RUN echo "2021090201 (change this date to rebuild & repeat this and the following steps)"
+RUN echo "2026121101 (change this date to rebuild & repeat this and the following steps)"
 RUN su - ubuntu -c 'git clone --depth 1 https://github.com/living-atlases/base-branding.git /home/ubuntu/base-branding'
 RUN su - ubuntu -c 'cd /home/ubuntu/base-branding && git submodule update --init --recursive'
 
@@ -301,8 +301,6 @@ ENV LA_TOOLKIT_MCP_BACKUP_DIR=/home/ubuntu/ansible/logs/mcp-backups
 # The year of ALA Portal launch ;-)
 EXPOSE 2010
 
-# Used by ttyd
-EXPOSE 2011
 
 # Ubuntu's security updates published since the layers above were built. Docker
 # caches those layers for weeks; APT_REFRESH changes in every CI build
