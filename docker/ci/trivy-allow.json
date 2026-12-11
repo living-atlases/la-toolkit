@@ -4,6 +4,10 @@
     "reason": "Kernel headers, there for the compiler that builds Python extensions. A container runs on its host's kernel: these are the host's to fix."
   },
   {
+    "path": "^home/ubuntu/la-toolkit/node_modules/(.+/)?redis/heroku/",
+    "reason": "An example application that the redis package ships in its tarball, with a package.json of its own. The backend loads the redis package, never this folder."
+  },
+  {
     "path": "^home/ubuntu/ansible/(la-docker-compose/)?ala-install/ansible/roles/[^/]+/files/",
     "reason": "Files that ala-install's roles copy to the servers they deploy. Nothing in the image loads them; what a server runs is that server's and ala-install's."
   }
