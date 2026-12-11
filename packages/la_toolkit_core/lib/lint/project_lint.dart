@@ -116,7 +116,15 @@ List<List<String>> lintDependencies(
     else
       <String>[],
     if (known)
-      DependenciesManager.verifyNextgen(selectedVersions)
+      DependenciesManager.verifyNextgen(
+        selectedVersions,
+        bootstrap5BrandingHandled:
+            DependenciesManager.composeHandlesBootstrap5Branding(
+              project.dockerComposeRelease,
+            )
+            ? project.composeOnlySoftware
+            : const <String>{},
+      )
     else
       <String>[],
     if (basicDefined && laDeps)

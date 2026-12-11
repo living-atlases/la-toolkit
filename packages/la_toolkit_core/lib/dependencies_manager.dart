@@ -260,12 +260,42 @@ class DependenciesManager {
     NextgenCompat.map = result;
   }
 
-  static List<String> verifyNextgen(Map<String, String> selectedVersions) {
+  /// The first la-docker-compose release that points each ala-bootstrap5 app
+  /// at the Bootstrap 5 build of the branding, and builds it.
+  static final Version _composeBootstrap5BrandingSince = Version(1, 14, 1);
+
+  /// Whether that la-docker-compose release gives the ala-bootstrap5 apps their
+  /// Bootstrap 5 branding by itself. A release that is not a version (none
+  /// pinned, `upstream`, a branch) is taken as a current one.
+  static bool composeHandlesBootstrap5Branding(String? dockerComposeRelease) {
+    if (dockerComposeRelease == null) {
+      return true;
+    }
+    try {
+      return v(dockerComposeRelease) >= _composeBootstrap5BrandingSince;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// What the nextgen releases among [selectedVersions] need from the portal.
+  ///
+  /// [bootstrap5BrandingHandled] is the software whose Bootstrap 5 branding
+  /// is already taken care of (what only runs on a la-docker-compose that
+  /// does it): no warning about the branding for those.
+  static List<String> verifyNextgen(
+    Map<String, String> selectedVersions, {
+    Set<String> bootstrap5BrandingHandled = const <String>{},
+  }) {
     final Set<String> lintErrors = <String>{};
     try {
       selectedVersions.forEach((String sw, String version) {
         final NextgenCompatEntry? entry = NextgenCompat.map[sw];
         if (entry == null) {
+          return;
+        }
+        if (entry.reason == 'bootstrap5-branding' &&
+            bootstrap5BrandingHandled.contains(sw)) {
           return;
         }
         if (version == 'custom' ||

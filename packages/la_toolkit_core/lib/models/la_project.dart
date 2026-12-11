@@ -1941,6 +1941,20 @@ check results length: ${checkResults.length}''';
     return versions;
   }
 
+  /// The software every deploy of which is a docker-compose one: what
+  /// la-docker-compose alone configures. A software that also has a VM deploy
+  /// is left out, since ala-install configures that one.
+  Set<String> get composeOnlySoftware {
+    final Set<String> compose = <String>{};
+    final Set<String> other = <String>{};
+    for (final LAServiceDeploy sd in serviceDeploys) {
+      (sd.type == DeploymentType.dockerCompose ? compose : other).addAll(
+        sd.softwareVersions.keys,
+      );
+    }
+    return compose.difference(other);
+  }
+
   void delete(LAServer serverToDelete) {
     serverServices.remove(serverToDelete.id);
     serviceDeploys = serviceDeploys

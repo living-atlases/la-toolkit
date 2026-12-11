@@ -127,6 +127,33 @@ nextgen-compat:
         }).single,
         allOf(contains('not supported'), contains('use 4.1.0 for now')),
       );
+      // Only the branding is handled: another reason still warns.
+      expect(
+        DependenciesManager.verifyNextgen(<String, String>{
+          sds: '1.6.3',
+        }, bootstrap5BrandingHandled: <String>{sds}),
+        hasLength(1),
+      );
+    });
+
+    test('no branding warning for the software already taken care of', () {
+      final List<String> warnings = DependenciesManager.verifyNextgen(
+        <String, String>{logger: '4.7.0', alerts: '5.3.1'},
+        bootstrap5BrandingHandled: <String>{logger},
+      );
+      expect(warnings.single, contains('5.3.1'));
+    });
+
+    test('la-docker-compose handles the Bootstrap 5 branding from 1.14.1', () {
+      bool handles(String? release) =>
+          DependenciesManager.composeHandlesBootstrap5Branding(release);
+      expect(handles('v1.14.1'), isTrue);
+      expect(handles('v1.17.0'), isTrue);
+      expect(handles('v1.14.0'), isFalse);
+      expect(handles('1.13.2'), isFalse);
+      // Not a version: taken as a current release.
+      expect(handles(null), isTrue);
+      expect(handles('upstream'), isTrue);
     });
   });
 

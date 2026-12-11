@@ -1,3 +1,4 @@
+import 'package:la_toolkit_core/dependencies_manager.dart';
 import 'package:la_toolkit_core/lint/project_lint.dart';
 import 'package:la_toolkit_core/models/deployment_type.dart';
 import 'package:la_toolkit_core/models/la_cluster.dart';
@@ -275,6 +276,73 @@ void main() {
       );
       expect(groups, hasLength(greaterThanOrEqualTo(2)));
       expect(groups.every((List<String> g) => g.isEmpty), isTrue);
+    });
+
+    group('Bootstrap 5 branding warning', () {
+      setUp(
+        () => DependenciesManager.setNextgenCompat('''
+nextgen-compat:
+  logger:
+    from: '> 4.5.0'
+    last-safe: '4.5.0'
+    reason: bootstrap5-branding
+'''),
+      );
+      tearDown(() => DependenciesManager.setNextgenCompat(''));
+
+      // logger 4.7.0 on a docker-compose host, optionally on a VM too.
+      LAProject portal({String? composeRelease, bool alsoOnVm = false}) {
+        final LAProject p = LAProject();
+        final LAServer dc = LAServer(
+          id: 'dc',
+          name: 'dc',
+          ip: '10.0.0.1',
+          projectId: p.id,
+        );
+        p.upsertServer(dc);
+        p.serviceInUse(dockerCompose, true);
+        p.serviceInUse(logger, true);
+        p.assign(dc, <String>[dockerCompose]);
+        p.assignByType(dc.id, DeploymentType.dockerCompose, <String>[logger]);
+        if (alsoOnVm) {
+          final LAServer vm = LAServer(
+            id: 'vm',
+            name: 'vm',
+            ip: '10.0.0.2',
+            projectId: p.id,
+          );
+          p.upsertServer(vm);
+          p.assign(vm, <String>[logger]);
+        }
+        p.setServiceDeployRelease(logger, '4.7.0');
+        p.dockerComposeRelease = composeRelease;
+        return p;
+      }
+
+      List<String> nextgen(LAProject p) => lintDependencies(
+        p,
+        p.getServiceDeployReleases(),
+        backendVersion: '1.9.0',
+      )[1];
+
+      test('not shown when the service only runs on docker-compose', () {
+        expect(nextgen(portal(composeRelease: 'v1.17.0')), isEmpty);
+        expect(nextgen(portal()), isEmpty);
+      });
+
+      test('shown when la-docker-compose is older than its fix', () {
+        expect(
+          nextgen(portal(composeRelease: 'v1.14.0')).single,
+          contains('4.7.0'),
+        );
+      });
+
+      test('shown when the service also runs on a VM', () {
+        expect(
+          nextgen(portal(composeRelease: 'v1.17.0', alsoOnVm: true)).single,
+          contains('4.7.0'),
+        );
+      });
     });
   });
 }
