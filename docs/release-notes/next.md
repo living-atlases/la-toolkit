@@ -44,6 +44,10 @@ yo (8.1.0), forever and npm now come with the image, at pinned releases. They us
 
 Every build now scans the image for known vulnerabilities; a release is not published while it has one that can be fixed.
 
+**No more root inside the toolkit.** The `ubuntu` user can no longer run `sudo` in the toolkit's terminals: it may only run, as root, the fix of the volumes' owner at start-up and `apt update`. Ansible still deploys as root on your servers, through ssh, as before; what changes is that the tasks it runs on the toolkit itself (reading the branding checkout, cloning it, asking GitHub for versions) now run as `ubuntu`. Until now the inventories' `ansible_become=yes` also reached the toolkit, so those tasks ran as root even when they said otherwise. The toolkit writes a `host_vars/localhost.yml` with `ansible_become: false` next to each project's inventories when it generates them and before each deploy. Files that earlier deploys left owned by root in `/data/la-toolkit/config` are given back to `ubuntu` when the toolkit starts. If you mount the Docker socket for the fast deploy, remember that it is still root on that host.
+
+The fast deploy's `docker buildx` is built from the source of its v0.39.1 release with a fixed `go-archive`; the one in Docker's package has known vulnerabilities. The `tar` inside npm is 7.5.24, the newest that npm can use.
+
 ## Branding
 
 The theme thumbnails are regenerated from base-branding, where each theme now has its own look. The `material` theme no longer exists there: it leaves the picker, and a project saved with it opens on `clean`, which is what base-branding builds it as.
