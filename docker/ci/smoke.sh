@@ -49,9 +49,23 @@ docker run --rm --network "$net" -e DATABASE_URL="mongodb://$run-testdb:27017/la
 pass "the backend suite passes in the image"
 
 # 2. Static checks of the image's docker client and the compose file.
-docker run --rm -v "$PWD:/w:ro" -w /w --entrypoint /bin/bash "$image" -c 'bash docker/test-fast-deploy-docker.sh' ||
+docker run --rm -v "$PWD:/w:ro" -w /w --entrypoint /bin/bash "$image" -c 'bash docker/test-fast-deploy-docker.sh --in-image' ||
   fail "2: docker/test-fast-deploy-docker.sh"
 pass "docker-compose.yml and the Dockerfile give the fast deploy a docker client"
+want_tar=$(sed -n 's/^ *npm pack tar@\([0-9.]*\) .*/\1/p' docker/image/Dockerfile)
+have_tar=$(docker run --rm --entrypoint /bin/bash "$image" -lc 'node -p "require(\"$(dirname "$(readlink -f "$(command -v npm)")")/../node_modules/tar/package.json\").version"')
+[ -n "$want_tar" ] && [ "$have_tar" = "$want_tar" ] ||
+  fail "2: npm ships tar $have_tar, the Dockerfile swaps in ${want_tar:-nothing}"
+pass "npm ships tar $have_tar"
+# sudo: ubuntu runs the two commands of /etc/sudoers.d/la-toolkit, nothing else.
+docker run --rm --entrypoint /bin/bash "$image" -c '
+  sudo -n -l /usr/local/sbin/la-toolkit-own-volumes >/dev/null &&
+  sudo -n -l /usr/bin/apt update >/dev/null &&
+  ! sudo -n true 2>/dev/null && ! sudo -n /bin/sh -c true 2>/dev/null &&
+  ! sudo -n apt install -y less 2>/dev/null && ! sudo -n -u root id 2>/dev/null &&
+  ! id -nG | grep -qw sudo' ||
+  fail "2: sudo is not limited to la-toolkit-own-volumes and apt update"
+pass "sudo only runs la-toolkit-own-volumes and apt update"
 
 # 3. Cold start, as docker-compose.yml wires it.
 docker run -d --name "$run-mongo" --network "$net" \

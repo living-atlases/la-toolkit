@@ -10,5 +10,9 @@
   {
     "path": "^home/ubuntu/ansible/(la-docker-compose/)?ala-install/ansible/roles/[^/]+/files/",
     "reason": "Files that ala-install's roles copy to the servers they deploy. Nothing in the image loads them; what a server runs is that server's and ala-install's."
+  },
+  {
+    "path": "^usr/lib/node_modules/npm/node_modules/tar/package\\.json$",
+    "reason": "The tar inside npm. The image swaps in 7.5.24, the newest that npm can load; the rest of the fixes are in tar 8, which rewrote the API (extract() returns a promise, not a stream) and breaks npm 11 and 12, which still ask for ^7.5.22. Remove this when an npm release takes tar 8."
   }
 ]

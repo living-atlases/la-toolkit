@@ -33,6 +33,23 @@ RUN go get golang.org/x/crypto@v0.55.0 golang.org/x/text@v0.41.0 && go mod tidy 
           -X 'moul.io/assh/v2/pkg/version.Version=v2.17.4' \
           -X 'moul.io/assh/v2/pkg/version.VcsRef=119d095'" -o /assh .
 
+# docker-buildx, for the fast deploy, built from the source of its v0.39.1 release
+# with a current Go and github.com/moby/go-archive v0.3.0: the release binary
+# (and Docker's docker-buildx-plugin package) carries go-archive v0.2.0, with
+# known vulnerabilities, and the fix is only on buildx's master. Drop this stage
+# for the package once a buildx release has go-archive >= v0.3.0.
+FROM golang:1.27.3-bookworm@sha256:dc0963f32053e4bc451d24d87e3892d42d01021b61f093e98eb95c0352bb84b0 AS buildx
+RUN git clone --depth 1 --branch v0.39.1 https://github.com/docker/buildx.git /src && \
+        test "$(git -C /src rev-parse HEAD)" = 334b63fe2bb0f0e89a8fd067704a0d113f57ec25
+WORKDIR /src
+RUN go get github.com/moby/go-archive@v0.3.0 && go mod tidy && go mod vendor && \
+        CGO_ENABLED=0 go build -mod=vendor -trimpath -ldflags "-s -w \
+          -X github.com/docker/buildx/version.Version=v0.39.1 \
+          -X github.com/docker/buildx/version.Revision=334b63fe2bb0f0e89a8fd067704a0d113f57ec25 \
+          -X github.com/docker/buildx/version.Package=github.com/docker/buildx" \
+          -o /docker-buildx ./cmd/buildx && \
+        go version -m /docker-buildx | grep -q 'github.com/moby/go-archive[[:space:]]*v0.3.0'
+
 # The Flutter web frontend, served by the backend from its assets/ directory.
 FROM ghcr.io/cirruslabs/flutter:3.41.9 AS web
 WORKDIR /src
@@ -87,7 +104,8 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
 
 # Docker CLI + buildx for the fast deploy (la-docker-compose scripts/bundle/render.sh renders
 # each docker-compose host in a throwaway container). It talks to the host's daemon through
-# /var/run/docker.sock, mounted in docker-compose.yml. No daemon in here.
+# /var/run/docker.sock, mounted in docker-compose.yml. No daemon in here. buildx comes from
+# its build stage above, not from the docker-buildx-plugin package.
 RUN install -m 0755 -d /etc/apt/keyrings && \
         curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc && \
         gpg --show-keys --with-colons /etc/apt/keyrings/docker.asc | \
@@ -95,9 +113,11 @@ RUN install -m 0755 -d /etc/apt/keyrings && \
         echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
           > /etc/apt/sources.list.d/docker.list && \
         DEBIAN_FRONTEND=noninteractive apt-get update && \
-        DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y docker-ce-cli docker-buildx-plugin && \
+        DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y docker-ce-cli && \
         rm -rf /var/lib/apt/lists/* && \
         apt-get clean
+
+COPY --from=buildx /docker-buildx /usr/libexec/docker/cli-plugins/docker-buildx
 
 # Install ansible via PIP, at the version ala-install supports (its README). The
 # image is the environment, so pip installs next to Ubuntu's Python packages
@@ -123,11 +143,20 @@ RUN curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o /etc
 # the uid the volumes of the earlier images have (1000).
 RUN id ubuntu >/dev/null 2>&1 || useradd -ms /bin/bash ubuntu
 RUN test "$(id -u ubuntu)" = 1000
-RUN adduser ubuntu sudo
-# This helps ansible to run faster
-RUN echo 'Defaults:ubuntu !requiretty' >> /etc/sudoers
-# Configure sudo without password
-RUN echo '%sudo ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers
+# sudo, limited: ubuntu may run only these two commands as root, as written
+# here. Ansible runs as ubuntu on this machine (the backend writes
+# host_vars/localhost.yml with ansible_become: false next to the inventories)
+# and as root on the servers it deploys, through ssh. ubuntu leaves the sudo
+# group, where the base image puts it: the terminals of the toolkit have no root.
+COPY docker/image/la-toolkit-own-volumes.sh /usr/local/sbin/la-toolkit-own-volumes
+RUN chmod 0755 /usr/local/sbin/la-toolkit-own-volumes && \
+        gpasswd -d ubuntu sudo && \
+        printf '%s\n' \
+          'Defaults:ubuntu !requiretty' \
+          'ubuntu ALL=(root) NOPASSWD: /usr/local/sbin/la-toolkit-own-volumes, /usr/bin/apt update' \
+          > /etc/sudoers.d/la-toolkit && \
+        chmod 0440 /etc/sudoers.d/la-toolkit && visudo -c && \
+        ! id -nG ubuntu | grep -qw sudo
 
 # NPM global configuration for ubuntu
 # https://github.com/sindresorhus/guides/blob/master/npm-global-without-sudo.md
@@ -316,7 +345,16 @@ RUN echo "apt refresh: ${APT_REFRESH}" && \
 # npm, pinned: the one Node.js brings is the one of the day that Node.js was
 # released. After the layer above, which may bring a new nodejs package and its
 # npm with it.
-RUN npm install -g npm@11.21.3 && npm cache clean --force
+# Its tar is swapped for 7.5.24, the newest that npm can load: tar 8 rewrote the
+# API (extract() returns a promise, not a stream) and npm 11 and 12 still ask for
+# ^7.5.22. docker/ci/smoke.sh checks the version that ships.
+RUN npm install -g npm@11.21.3 && \
+        cd "$(npm root -g)/npm/node_modules" && \
+        npm pack tar@7.5.24 --silent && \
+        rm -rf tar && mkdir tar && \
+        command tar -xzf tar-7.5.24.tgz -C tar --strip-components=1 && rm tar-7.5.24.tgz && \
+        test "$(node -p "require('./tar/package.json').version")" = 7.5.24 && \
+        npm cache clean --force && npm -v
 
 # No trust store in the image may keep a distrusted root (system bundle,
 # certifi, Node; Java's too if an image ever has one again).
